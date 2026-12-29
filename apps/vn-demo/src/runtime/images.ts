@@ -2,7 +2,7 @@
 // script can refer to assets by name (e.g. 'tavern' or 'cg-ending-finna')
 // without importing each file. All images are preloaded so swaps never flash
 // while the network fetch is in flight.
-const modules = import.meta.glob("../assets/images/*.png", {
+const modules = import.meta.glob("../assets/images/*.{jpg,jpeg,png,gif,webp}", {
   eager: true,
   query: "?url",
   import: "default",
@@ -13,7 +13,7 @@ for (const [path, url] of Object.entries(modules)) {
   const name = path
     .split("/")
     .pop()!
-    .replace(/\.png$/, "");
+    .replace(/\.(?:jpe?g|png|gif|webp)$/i, "");
   images[name] = url;
 }
 

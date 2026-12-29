@@ -13,6 +13,3 @@ dist/
 
 # Editor and OS files
 .DS_Store
-
-# Local visual novel assets
-apps/vn-demo/src/assets/images/
