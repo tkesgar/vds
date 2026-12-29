@@ -351,6 +351,12 @@ describe("frontmatter", () => {
     expect(contents("---\n---\nHello")).toEqual(["<vds-message>Hello</vds-message>"]);
   });
 
+  it("treats blank or comment-only frontmatter as empty", () => {
+    expect(contents("---\n  \n# just a comment\n# another\n---\nHello")).toEqual([
+      "<vds-message>Hello</vds-message>",
+    ]);
+  });
+
   it("ignores blank lines between the frontmatter and the body", () => {
     expect(contents("id: a\n---\n\n\nHello")).toEqual(["<vds-message>Hello</vds-message>"]);
   });
@@ -368,6 +374,12 @@ describe("frontmatter", () => {
   it("reports invalid YAML with the entry index", () => {
     expect(() => compile("ok\n===\nid: [unclosed\n---\nHello")).toThrow(
       /^VDS: entry 1: invalid frontmatter: /,
+    );
+  });
+
+  it("reports duplicate frontmatter keys as invalid YAML", () => {
+    expect(() => compile("id: a\nid: b\n---\nHello")).toThrow(
+      /^VDS: entry 0: invalid frontmatter: /,
     );
   });
 

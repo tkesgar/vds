@@ -79,7 +79,7 @@ Each entry may have frontmatter with the following property variants:
 | `.@complete: dialogue.next`   | Event handler               | `@complete="dialogue.next"`   |
 | `.@click.once: dialogue.skip` | Event handler with modifier | `@click.once="dialogue.skip"` |
 
-YAML scalar types are preserved, e.g. `.speed: 30` is numeric and becomes the JavaScript literal `30`, while `.variant: neutral` becomes the string literal `'neutral'`.
+YAML scalar types are preserved, e.g. `.speed: 30` is numeric and becomes the JavaScript literal `30`, while `.variant: neutral` becomes the string literal `'neutral'`. Frontmatter that contains only blank lines or comments is treated as empty, and duplicate keys are rejected as invalid YAML.
 
 Dynamic expressions and handlers are preserved as-is in the template, except that `&` and `"` are escaped as `&amp;` and `&quot;` inside attributes. Because YAML does not allow `: ` inside a plain scalar, quote any expression that contains one:
 

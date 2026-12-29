@@ -1,4 +1,4 @@
-import { parseDocument } from "yaml";
+import { load } from "js-yaml";
 import { hashSource } from "./hash";
 import { renderEntry, serializeLiteral, type TemplateAttribute } from "./template";
 
@@ -207,14 +207,18 @@ function findFence(lines: string[], from: number, matches: (line: string) => boo
 }
 
 function parseFrontmatter(lines: string[], index: number): Record<string, unknown> {
-  if (lines.length === 0) return {};
+  // js-yaml rejects an empty document, so blank or comment-only frontmatter is
+  // treated as empty here instead of producing an invalid frontmatter error.
+  if (lines.every((line) => BLANK.test(line) || line.trimStart().startsWith("#"))) return {};
 
-  const doc = parseDocument(lines.join("\n"));
-  if (doc.errors.length > 0) fail(index, `invalid frontmatter: ${doc.errors[0]!.message}`);
-  if (doc.contents === null) return {};
-
-  const value: unknown = doc.toJS();
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  let value: unknown;
+  try {
+    value = load(lines.join("\n"));
+  } catch (error) {
+    fail(index, `invalid frontmatter: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (value === null || value === undefined) return {};
+  if (typeof value !== "object" || Array.isArray(value)) {
     fail(index, "frontmatter must be a YAML mapping");
   }
   return value as Record<string, unknown>;
