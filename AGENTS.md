@@ -1,8 +1,8 @@
 # Repository Guide
 
-Bun workspace monorepo for Vue-based Dialogue Script (VDS):
+Bun workspace monorepo for Vue-based Dialogue Script (VDS). The root package is the `@tkesgar/vds` compiler; only the apps under `apps/*` are workspace members.
 
-- `packages/vds`: `@tkesgar/vds` compiler, Vite plugin, tests, and specification (`packages/vds/README.md`).
+- Root (`src/`): `@tkesgar/vds` compiler, Vite plugin, tests, and specification (`README.md`).
 - `apps/demo`: minimal Vite + Vue demo using `compile()` on a `?raw` `.vds` import.
 - `apps/vn-demo`: visual novel demo using the `vds()` Vite plugin.
 - `apps/vn-demo-tui`: the same VN script rendered as a keyboard-driven terminal UI with vue-termui.
@@ -10,20 +10,20 @@ Bun workspace monorepo for Vue-based Dialogue Script (VDS):
 ## Commands
 
 - Install: `bun install`
-- Compiler build: `bun run build` (the root script builds only `packages/vds/dist`; apps have their own `bun run build`)
+- Compiler build: `bun run build` (builds the root package into `dist`; apps have their own `bun run build`)
 - Compiler tests: `bun run test`
-- Single test file/test: `cd packages/vds && bun run test -- src/index.test.ts -t "frontmatter"`
-- Typecheck: `cd packages/vds && bun run check`, or `bun run check` in any app
+- Single test file/test: `bun run test -- src/index.test.ts -t "frontmatter"`
+- Typecheck: `bun run check` for the compiler, or `bun run check` in any app
 - Lint/format: `bun run lint`, `bun run format`, `bun run format:check`
 - Dev servers: `bun run dev`, `bun run dev:vn`, `bun run dev:vn-tui`
 
 ## Compiler notes
 
-- Entrypoints: `packages/vds/src/index.ts` (`compile`, parser, options), `src/vite.ts` (`vds()` plugin), `src/template.ts` (template/attribute rendering), `src/hash.ts` (default IDs). Tests are `src/*.test.ts` (Vitest).
-- `packages/vds/README.md` is the VDS specification/API reference; update it with syntax or option changes.
+- Entrypoints: `src/index.ts` (`compile`, parser, options), `src/vite.ts` (`vds()` plugin), `src/template.ts` (template/attribute rendering), `src/hash.ts` (default IDs). Tests are `src/*.test.ts` (Vitest).
+- Root `README.md` is the VDS specification/API reference; update it with syntax or option changes.
 - Frontmatter supports fenced (`---`) blocks and implicit fence-less blocks (`implicitFrontmatter`, default `true`). Implicit blocks require at least one attribute key (`.name`, `.:name`, or `.@name`) and end at a blank line or non-frontmatter line. Blank lines inside `|`/`>` block scalars stay in the value. Keep `Name: prose` lines in the body.
 - `.vds` files use leading tab indentation (stripped by the compiler); `.editorconfig` sets `tab_width = 4` for `*.vds`.
-- Apps import the compiler/plugin from `packages/vds/src` for dev hot reload, but app type declarations import `@tkesgar/vds` from `dist`. Run `bun run build` after changing exported compiler types.
+- Apps import the compiler/plugin from root `src/` (relative `../../src/...`) for dev hot reload, but app type declarations import `@tkesgar/vds` from `dist`. Run `bun run build` after changing exported compiler types.
 
 ## Demos and TUI gotchas
 

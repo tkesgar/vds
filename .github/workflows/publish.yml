@@ -26,7 +26,6 @@ jobs:
         run: bun run build
 
       - name: Check compiler
-        working-directory: packages/vds
         run: bun run check
 
       - name: Test compiler
@@ -39,5 +38,4 @@ jobs:
           package-manager-cache: false
 
       - name: Publish @tkesgar/vds
-        working-directory: packages/vds
         run: npm publish --access public

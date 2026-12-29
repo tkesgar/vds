@@ -7,7 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       // Consume the compiler source directly so edits hot-reload without a library build.
-      "@tkesgar/vds": fileURLToPath(new URL("../../packages/vds/src/index.ts", import.meta.url)),
+      "@tkesgar/vds": fileURLToPath(new URL("../../src/index.ts", import.meta.url)),
       // The full build includes the runtime template compiler that the generated templates need.
       vue: "vue/dist/vue.esm-bundler.js",
     },

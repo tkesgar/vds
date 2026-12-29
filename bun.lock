@@ -4,15 +4,29 @@
   "workspaces": {
     "": {
       "name": "vds",
+      "dependencies": {
+        "js-yaml": "^5.6.2",
+      },
       "devDependencies": {
+        "@typescript/typescript6": "^6.0.2",
+        "@vue/compiler-dom": "^3.5.48",
         "oxfmt": "^0.85.0",
         "oxlint": "^1.100.0",
+        "typescript": "^7.1.2",
+        "vite": "^8.4.6",
+        "vite-plugin-dts": "^5.1.2",
+        "vitest": "^5.1.2",
       },
+      "peerDependencies": {
+        "vite": ">=5",
+      },
+      "optionalPeers": [
+        "vite",
+      ],
     },
     "apps/demo": {
       "name": "@tkesgar/vds-demo",
       "dependencies": {
-        "@tkesgar/vds": "workspace:*",
         "vue": "^3.5.48",
       },
       "devDependencies": {
@@ -26,7 +40,6 @@
     "apps/vn-demo": {
       "name": "@tkesgar/vds-vn-demo",
       "dependencies": {
-        "@tkesgar/vds": "workspace:*",
         "vue": "^3.5.48",
       },
       "devDependencies": {
@@ -41,7 +54,6 @@
       "name": "@tkesgar/vds-vn-demo-tui",
       "dependencies": {
         "@opentui/core": "^0.9.15",
-        "@tkesgar/vds": "workspace:*",
         "@vue/compiler-dom": "^3.5.48",
         "vue": "^3.5.48",
         "vue-termui": "^0.4.0",
@@ -53,27 +65,6 @@
         "vite": "^8.4.6",
         "vue-tsc": "^3.4.5",
       },
-    },
-    "packages/vds": {
-      "name": "@tkesgar/vds",
-      "version": "0.1.0",
-      "dependencies": {
-        "js-yaml": "^5.6.2",
-      },
-      "devDependencies": {
-        "@typescript/typescript6": "^6.0.2",
-        "@vue/compiler-dom": "^3.5.48",
-        "typescript": "^7.1.2",
-        "vite": "^8.4.6",
-        "vite-plugin-dts": "^5.1.2",
-        "vitest": "^5.1.2",
-      },
-      "peerDependencies": {
-        "vite": ">=5",
-      },
-      "optionalPeers": [
-        "vite",
-      ],
     },
   },
   "packages": {
@@ -226,8 +217,6 @@
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.2", "", {}, "sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA=="],
 
     "@rollup/pluginutils": ["@rollup/pluginutils@5.6.1", "", { "dependencies": { "@types/estree": "^1.0.0", "estree-walker": "^2.0.2", "picomatch": "^4.0.4" }, "peerDependencies": { "rollup": "^1.20.0||^2.0.0||^3.0.0||^4.0.0||^5.0.0" }, "optionalPeers": ["rollup"] }, "sha512-UlITTvTz384lAedpWucinI8jncqZ8tTf4CqupMVwu5NAoLYkugx4qQuw6WhST2gYKjg5UKiklmg32imWF2bX8Q=="],
-
-    "@tkesgar/vds": ["@tkesgar/vds@workspace:packages/vds"],
 
     "@tkesgar/vds-demo": ["@tkesgar/vds-demo@workspace:apps/demo"],
 
@@ -495,13 +484,7 @@
 
     "@vitest/mocker/estree-walker": ["estree-walker@3.0.3", "", { "dependencies": { "@types/estree": "^1.0.0" } }, "sha512-7RUKfXgSMMkzt6ZuXmqapOurLGPPfgj6l9uRZ7lRGolvk0y2yocc35LdcxKC5PQZdn2DMqioAQ2NoWcrTKmm6g=="],
 
-    "@volar/language-service/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
-
-    "@volar/typescript/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
-
     "@vue/compiler-sfc/magic-string": ["magic-string@0.30.21", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.5" } }, "sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ=="],
-
-    "bun-ffi-structs/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "mlly/pkg-types": ["pkg-types@1.3.1", "", { "dependencies": { "confbox": "^0.1.8", "mlly": "^1.7.4", "pathe": "^2.0.1" } }, "sha512-/Jm5M4RvtBFVkKWRu2BLUTNP8/M2a+UwuAX+ae4770q1qVGtfjG+WTCupoZixokjmHiry8uI+dlY8KXYV5HVVQ=="],
 
@@ -514,8 +497,6 @@
     "unplugin-dts/@volar/typescript/@volar/language-core": ["@volar/language-core@2.4.36", "", { "dependencies": { "@volar/source-map": "2.4.36" } }, "sha512-px5Bgk9lEeYJpnEsn86A1Rtz/KWzA0j+J/BbHOOdHlEH6N6nIxE9qvCO21STTjJ5neL9GmKYthAMjfeboil1Sw=="],
 
     "unplugin-dts/@volar/typescript/@volar/language-service": ["@volar/language-service@2.4.36", "", { "dependencies": { "@volar/language-core": "2.4.36", "vscode-languageserver-protocol": "^3.17.5", "vscode-languageserver-textdocument": "^1.0.11", "vscode-uri": "^3.0.8" }, "peerDependencies": { "typescript": "<7" }, "optionalPeers": ["typescript"] }, "sha512-h8+7/BzMww3CDcG+fZPTAtQmnzPElYFpjRu0GlAB+Y2ASe7+8VVZ6vvCjQsuwio6KpeD1h4LgZZxUJoVlPf3Yw=="],
-
-    "unplugin-dts/@volar/typescript/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "unplugin-dts/@volar/typescript/@volar/language-core/@volar/source-map": ["@volar/source-map@2.4.36", "", {}, "sha512-Guja5M9n2UXgzLOpWHKAW9e7396Sl9HEcl8a0YzCA+uLuugTb1eR4MRDMkKxOF87eocotWxk/luxkbeJ6eguZQ=="],
 

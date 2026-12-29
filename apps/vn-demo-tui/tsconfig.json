@@ -9,7 +9,11 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@tkesgar/vds": ["../../src/index.ts"],
+      "@tkesgar/vds/vite": ["../../src/vite.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

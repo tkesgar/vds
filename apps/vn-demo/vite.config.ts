@@ -1,6 +1,6 @@
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
-import { vds } from "../../packages/vds/src/vite";
+import { vds } from "../../src/vite";
 
 export default defineConfig({
   plugins: [vue(), vds()],
