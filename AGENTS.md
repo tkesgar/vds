@@ -22,7 +22,7 @@ Bun workspace monorepo for Vue-based Dialogue Script (VDS). The root package is 
 - Entrypoints: `src/index.ts` (`compile`, parser, options), `src/vite.ts` (`vds()` plugin), `src/template.ts` (template/attribute rendering), `src/hash.ts` (default IDs). Tests are `src/*.test.ts` (Vitest).
 - Root `README.md` is the VDS specification/API reference; update it with syntax or option changes.
 - Frontmatter supports fenced (`---`) blocks and implicit fence-less blocks (`implicitFrontmatter`, default `true`). Implicit blocks require at least one attribute key (`.name`, `.:name`, or `.@name`) and end at a blank line or non-frontmatter line. Blank lines inside `|`/`>` block scalars stay in the value. Keep `Name: prose` lines in the body.
-- `.vds` files use leading tab indentation (stripped by the compiler); `.editorconfig` sets `tab_width = 4` for `*.vds`.
+- `.vds` files use 4-space indentation in the demos; the compiler strips leading tabs and dedents each entry by the leading spaces of its first non-blank, non-comment line (deeper indentation is preserved). `.editorconfig` sets `indent_size = 4` for `*.vds`.
 - Apps import the compiler/plugin from root `src/` (relative `../../src/...`) for dev hot reload, but app type declarations import `@tkesgar/vds` from `dist`. Run `bun run build` after changing exported compiler types.
 
 ## Demos and TUI gotchas

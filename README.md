@@ -7,7 +7,7 @@ VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries 
 ### Core syntax
 
 - A line whose trimmed content starts with `===` separates entries. Anything after `===` on that line is ignored, so the marker can be followed by a comment such as `=== INTRODUCTION`.
-- Leading **tab characters** (`\t`) are removed from each line. Other leading whitespace is preserved as-is.
+- Leading **tab characters** (`\t`) are removed from each line, and entries can be indented with spaces for readability; see [Indentation](#indentation).
 - Blank lines inside an entry are preserved in the body. Blank lines at the edges of an entry, and blank lines right after the frontmatter or speaker line, are removed.
 - An entry may have no body (for example, to show a full-screen CG). Its root component is still generated with any attributes and slots.
 - An entry with no frontmatter, speaker, or body is discarded entirely and does not consume an index.
@@ -16,6 +16,17 @@ VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries 
 - The compiler wraps the body in `<vds-message>` and generates a `#speaker` slot with `<vds-speaker>` when a speaker is present.
 - Native Vue interpolation, HTML, directives, and custom component tags are preserved.
 - The compiler never modifies body lines. It adds newlines and indentation around the speaker slot only, which Vue's default `condense` mode collapses to a single space before and after the body. Entries without a speaker stay on a single line.
+
+### Indentation
+
+Entries may be indented for readability. The first non-blank, non-comment line of an entry—whether a `---` fence, an implicit frontmatter key, a speaker declaration, or body text—sets the entry's indentation. The compiler removes up to that many leading spaces from every line, preserving any deeper indentation. The width is not fixed: any consistent indentation works.
+
+```vds
+    label: introduction
+    .@enter: $scene.setBackground('tavern')
+
+    At a roadside tavern, Morfo discovers that being handsome is sometimes a terrible inconvenience.
+```
 
 ### Hello world
 
@@ -345,7 +356,7 @@ Options:
 
 - Entry metadata keys (without a leading dot) are copied to the entry object. All other keys become attributes of the root component, in source order. The text after the `.`, `.:`, or `.@` prefix is the attribute name.
 - Literal values are serialized to JavaScript literals and bound as `:name="value"`. Dynamic values must be strings. Event values must be strings or arrays of strings, joined with `; `; an empty array omits the attribute.
-- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `speaker` and `body` are the parsed speaker and body, and `index` is the zero-based position in the output.
+- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs, entry indentation, and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `speaker` and `body` are the parsed speaker and body, and `index` is the zero-based position in the output.
 - Empty entries (for example between consecutive `===` lines) are skipped and do not consume an index.
 - Invalid input throws an `Error` whose message starts with `VDS: entry <index>:`: invalid YAML, frontmatter that is not a mapping, an opening `---` without a closing `---`, non-string dynamic values, event values that are neither strings nor arrays of strings, invalid attribute names, a non-string `id`, a metadata key named `content`, and literal values other than primitives, arrays, and plain objects.
 - Directives such as `v-if` cannot be set on the root component through frontmatter keys; use body markup instead.

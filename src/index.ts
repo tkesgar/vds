@@ -5,7 +5,7 @@ import { renderEntry, serializeLiteral, type TemplateAttribute } from "./templat
 export interface VDSCompilerContext {
   /** Zero-based position of the entry in the output array. */
   index: number;
-  /** The entry's own source, with leading tabs and surrounding blank lines removed. */
+  /** The entry's own source, with leading tabs, entry indentation, and surrounding blank lines removed. */
   source: string;
   /** The entry's own parsed frontmatter, including attribute keys. */
   frontmatter: Record<string, unknown>;
@@ -361,11 +361,18 @@ function pushEntry(entries: string[][], lines: string[]): void {
 
 function trimEntry(lines: string[]): string[] {
   const stripped = lines.map((line) => line.replace(/^\t+/, ""));
+  const anchor = stripped.find((line) => !BLANK.test(line) && !line.trimStart().startsWith("#"));
+  const indent = anchor ? leadingSpaces(anchor) : 0;
+  const dedented = stripped.map((line) => line.slice(Math.min(indent, leadingSpaces(line))));
   let start = 0;
-  let end = stripped.length;
-  while (start < end && BLANK.test(stripped[start]!)) start += 1;
-  while (end > start && BLANK.test(stripped[end - 1]!)) end -= 1;
-  return stripped.slice(start, end);
+  let end = dedented.length;
+  while (start < end && BLANK.test(dedented[start]!)) start += 1;
+  while (end > start && BLANK.test(dedented[end - 1]!)) end -= 1;
+  return dedented.slice(start, end);
+}
+
+function leadingSpaces(line: string): number {
+  return /^ */.exec(line)![0].length;
 }
 
 function trimLeadingBlankLines(lines: string[]): string[] {

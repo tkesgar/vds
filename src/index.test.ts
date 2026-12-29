@@ -236,6 +236,49 @@ describe("source scanning", () => {
     ]);
   });
 
+  it("dedents entries by the leading spaces of the first structural line", () => {
+    expect(compile("    ---\n    id: a\n    ---\n    Hello")).toEqual([
+      { id: "a", content: "<vds-message>Hello</vds-message>" },
+    ]);
+    expect(contents("  label: intro\n  .speed: 30\n\n  Hello")).toEqual([
+      `<vds-message :speed="30">Hello</vds-message>`,
+    ]);
+    expect(contents("    [Sofia]\n    Hello")).toEqual([
+      [
+        "<vds-message>",
+        "  <template #speaker>",
+        "    <vds-speaker>Sofia</vds-speaker>",
+        "  </template>",
+        "Hello",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("produces the same output for two-space and four-space indentation", () => {
+    const two = "  ---\n  .speed: 30\n  ---\n  Hello";
+    const four = "    ---\n    .speed: 30\n    ---\n    Hello";
+    expect(contents(two)).toEqual(contents(four));
+  });
+
+  it("preserves spaces deeper than the entry indentation", () => {
+    expect(contents("    Hello\n        deeper\n      middle\n  shallow")).toEqual([
+      "<vds-message>Hello\n    deeper\n  middle\nshallow</vds-message>",
+    ]);
+  });
+
+  it("ignores blank lines and YAML comments when finding the entry indentation", () => {
+    expect(contents("\n    # comment\n    .speed: 30\n\n    Hello")).toEqual([
+      `<vds-message :speed="30">Hello</vds-message>`,
+    ]);
+  });
+
+  it("supports indented block scalar frontmatter", () => {
+    expect(contents("    .note: |-\n      line one\n      line two\n\n    Hello")).toEqual([
+      `<vds-message :note="'line one\\nline two'">Hello</vds-message>`,
+    ]);
+  });
+
   it("preserves blank lines inside the body and trims blank lines at the edges", () => {
     expect(contents("\n\n  \nHello\n\nWorld\n\n")).toEqual([
       "<vds-message>Hello\n\nWorld</vds-message>",
