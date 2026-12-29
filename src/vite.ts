@@ -7,8 +7,8 @@ const RAW_QUERY = /(?:^|&)(?:raw|url)(?:&|$)/;
 
 /**
  * Vite plugin that compiles `.vds` imports into a module whose default export
- * is the compiled entry array. Compilation happens at build time, so the
- * compiler and YAML parser stay out of the client bundle.
+ * is the compiled output (`{ entries, customEntries }`). Compilation happens
+ * at build time, so the compiler and YAML parser stay out of the client bundle.
  *
  * Imports with a `?raw` or `?url` query are left to Vite's asset handling.
  */
@@ -21,9 +21,9 @@ export function vds(options: VDSCompilerOptions = {}): Plugin {
       if (!file?.endsWith(".vds")) return null;
       if (query && RAW_QUERY.test(query)) return null;
 
-      const entries = compile(source, options);
+      const output = compile(source, options);
       return {
-        code: `export default ${JSON.stringify(entries)};\n`,
+        code: `export default ${JSON.stringify(output)};\n`,
         map: null,
       };
     },

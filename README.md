@@ -1,6 +1,6 @@
 # Vue-based Dialogue Script (VDS)
 
-VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries to ordered objects with Vue template strings. This allows a renderer to read the sequence and render it inside Vue applications.
+VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries to an ordered `{ entries, customEntries }` result with Vue template strings. This allows a renderer to read the sequence and render it inside Vue applications.
 
 ## VDS Specification
 
@@ -10,8 +10,8 @@ VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries 
 - Leading **tab characters** (`\t`) are removed from each line, and entries can be indented with spaces for readability; see [Indentation](#indentation).
 - Blank lines inside an entry are preserved in the body. Blank lines at the edges of an entry, and blank lines right after the frontmatter or speaker line, are removed.
 - An entry may have no body (for example, to show a full-screen CG). Its root component is still generated with any attributes and slots.
-- An entry with no frontmatter, speaker, or body is discarded entirely and does not consume an index.
-- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter. With `implicitFrontmatter` enabled (default), frontmatter containing at least one attribute key may also be written without fences and ends at a blank line; see [Implicit frontmatter](#implicit-frontmatter).
+- An entry with no frontmatter, speaker, or body is discarded entirely and does not consume an index. Entries with `type: ignore`, `type: note`, or `type: comment` are also discarded.
+- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter. With `implicitFrontmatter` enabled (default), frontmatter containing at least one attribute key or a `type` key may also be written without fences and ends at a blank line; see [Implicit frontmatter](#implicit-frontmatter).
 - After the frontmatter, if the first line begins with `[` and ends with `]`, it declares a speaker. The rest of the entry is the body. Entries without a speaker line are narration.
 - The compiler wraps the body in `<vds-message>` and generates a `#speaker` slot with `<vds-speaker>` when a speaker is present.
 - Native Vue interpolation, HTML, directives, and custom component tags are preserved.
@@ -35,12 +35,15 @@ Hello world!
 ```
 
 ```js
-[
-  {
-    id: "7a78f512-0",
-    content: "<vds-message>Hello world!</vds-message>",
-  },
-];
+{
+  entries: [
+    {
+      id: "7a78f512-0",
+      content: "<vds-message>Hello world!</vds-message>",
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 Default IDs are derived from the source, so they change whenever the source changes. See `generateId` below.
@@ -56,26 +59,29 @@ Who are you?
 ```
 
 ```js
-[
-  {
-    id: "8f9e16f1-0",
-    content: `<vds-message>
+{
+  entries: [
+    {
+      id: "8f9e16f1-0",
+      content: `<vds-message>
   <template #speaker>
     <vds-speaker>Sofia</vds-speaker>
   </template>
 Hello world!
 </vds-message>`,
-  },
-  {
-    id: "8f9e16f1-1",
-    content: `<vds-message>
+    },
+    {
+      id: "8f9e16f1-1",
+      content: `<vds-message>
   <template #speaker>
     <vds-speaker>Lio</vds-speaker>
   </template>
 Who are you?
 </vds-message>`,
-  },
-];
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ### Frontmatter
@@ -98,6 +104,69 @@ Dynamic expressions and handlers are preserved as-is in the template, except tha
 .:variant: "player.hasMetSofia ? 'happy' : 'curious'"
 ```
 
+### Entry types and custom entries
+
+Frontmatter may set `type` (default `message`). Built-in types:
+
+- `message`: compiles a normal message entry.
+- `ignore`, `note`, `comment`: discard the entry without consuming an index.
+
+Any other type creates a custom entry collected under `customEntries[typeName]` instead of `entries`. The content mode comes from the type prefix:
+
+| Type                      | Content                                                               |
+| ------------------------- | --------------------------------------------------------------------- |
+| `mytype` or `text/mytype` | Plain text body; `content` is omitted when the body is empty          |
+| `data/mytype`             | Body parsed as YAML and returned as an object; body must be a mapping |
+| `<transform>/mytype`      | Body passed to the matching `transformCustom` handler                 |
+
+Custom entries do not parse speakers or Vue templates and do not run `transformSpeaker` or `transformBody`. Metadata and dot-prefixed keys are copied verbatim (except `type`); `content` is reserved and omitted from metadata. Types with the same grouping name must use the same content mode and, for custom transforms, the same transform prefix. IDs must be unique across all messages and custom entries, including explicit IDs and results from `generateId`, and a shared zero-based index is used across non-discarded entries.
+
+```vds
+type: foo/mytype
+
+Hello custom
+```
+
+```js
+// with transformCustom: { foo: (body) => ({ type: "foo", body }) }
+{
+  entries: [],
+  customEntries: {
+    mytype: [
+      {
+        id: "7f5c2d1a-0",
+        content: { type: "foo", body: "Hello custom" },
+      },
+    ],
+  },
+}
+```
+
+```vds
+type: data/animation
+name: bounce
+
+y:
+  - to: -18
+    duration: 220
+    ease: outQuad
+```
+
+```js
+{
+  entries: [],
+  customEntries: {
+    animation: [
+      {
+        id: "7f5c2d1a-0",
+        name: "bounce",
+        content: { y: [{ to: -18, duration: 220, ease: "outQuad" }] },
+      },
+    ],
+  },
+}
+```
+
 ### Implicit frontmatter
 
 With `implicitFrontmatter` enabled (the default), frontmatter can be written at the top of an entry without `---` fences and separated from the body by a blank line:
@@ -114,9 +183,10 @@ The compiler scans from the start of the entry while lines are:
 
 - YAML comments;
 - plain metadata keys (`name: value`) before the first attribute key;
-- attribute keys (`.name`, `.:name`, or `.@name`), their indented block-scalar values (`|` or `>`), and `- ` sequence items following an empty value.
+- attribute keys (`.name`, `.:name`, or `.@name`), their indented block-scalar values (`|` or `>`), and `- ` sequence items following an empty value;
+- a `type` metadata key.
 
-A blank line ends the block and separates frontmatter from the body; blank lines inside a block-scalar value remain part of that value. The block counts as frontmatter only if it contains at least one attribute key, so narration such as `Alice: Hello` or a lone `id: intro` line stays in the body. Scanning also ends at the first line that is not part of the block, such as a speaker declaration or body text. A `---` line immediately after an implicit block is consumed as an optional terminator.
+A blank line ends the block and separates frontmatter from the body; blank lines inside a block-scalar value remain part of that value. The block counts as frontmatter only if it contains at least one attribute key or a `type` key, so narration such as `Alice: Hello` or a lone `id: intro` line stays in the body. Scanning also ends at the first line that is not part of the block, such as a speaker declaration or body text. A `---` line immediately after an implicit block is consumed as an optional terminator.
 
 Plain metadata and attribute keys must be simple identifiers; quote keys or use an explicit fenced block for more complex YAML. Set `implicitFrontmatter: false` to restore fence-only parsing, or use `---` fences when a body line would otherwise look like frontmatter.
 
@@ -132,12 +202,15 @@ Hello world!
 ```
 
 ```js
-[
-  {
-    id: "intro-1",
-    content: `<vds-message :foo="'bar'" :baz="'uwu'" :speed="30">Hello world!</vds-message>`,
-  },
-];
+{
+  entries: [
+    {
+      id: "intro-1",
+      content: `<vds-message :foo="'bar'" :baz="'uwu'" :speed="30">Hello world!</vds-message>`,
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 The leading dot is removed. These keys are not repeated in entry metadata.
@@ -152,17 +225,20 @@ Hello, {{ player.name }}!
 ```
 
 ```js
-[
-  {
-    id: "bc5bed3e-0",
-    content: `<vds-message :variant="player.hasMetSofia ? 'happy' : 'curious'">
+{
+  entries: [
+    {
+      id: "bc5bed3e-0",
+      content: `<vds-message :variant="player.hasMetSofia ? 'happy' : 'curious'">
   <template #speaker>
     <vds-speaker>Sofia</vds-speaker>
   </template>
 Hello, {{ player.name }}!
 </vds-message>`,
-  },
-];
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ### Event handlers and arguments
@@ -175,12 +251,15 @@ Welcome to the guild!
 ```
 
 ```js
-[
-  {
-    id: "2fa60a1a-0",
-    content: `<vds-message @complete="quests.complete('introduction')" @click.once="dialogue.skip">Welcome to the guild!</vds-message>`,
-  },
-];
+{
+  entries: [
+    {
+      id: "2fa60a1a-0",
+      content: `<vds-message @complete="quests.complete('introduction')" @click.once="dialogue.skip">Welcome to the guild!</vds-message>`,
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 An event value may also be an array of strings, which is joined with `; ` in order. An empty array omits the attribute. Use YAML block sequences: a flow sequence breaks on commas inside multi-argument calls.
@@ -193,12 +272,15 @@ An event value may also be an array of strings, which is joined with `; ` in ord
 ```
 
 ```js
-[
-  {
-    id: "a5c650ab-0",
-    content: `<vds-message @enter="scene.setBackground('tavern'); sprites.clear()"></vds-message>`,
-  },
-];
+{
+  entries: [
+    {
+      id: "a5c650ab-0",
+      content: `<vds-message @enter="scene.setBackground('tavern'); sprites.clear()"></vds-message>`,
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ### Vue template compatibility
@@ -238,10 +320,11 @@ Who are you?
 ```
 
 ```js
-[
-  {
-    id: "intro-001",
-    content: `<vds-message :speed="30" :variant="'neutral'" :disabled="game.isPaused" @complete="dialogue.onMessageComplete">
+{
+  entries: [
+    {
+      id: "intro-001",
+      content: `<vds-message :speed="30" :variant="'neutral'" :disabled="game.isPaused" @complete="dialogue.onMessageComplete">
   <template #speaker>
     <vds-speaker>Sofia</vds-speaker>
   </template>
@@ -249,17 +332,19 @@ Hello, {{ player.name }}!
 
 I've been waiting for you.
 </vds-message>`,
-  },
-  {
-    id: "intro-002",
-    content: `<vds-message :speed="60" @complete="quests.complete('intro')">
+    },
+    {
+      id: "intro-002",
+      content: `<vds-message :speed="60" @complete="quests.complete('intro')">
   <template #speaker>
     <vds-speaker>Lio</vds-speaker>
   </template>
 Who are you?
 </vds-message>`,
-  },
-];
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ## Compiler
@@ -271,35 +356,38 @@ Usage:
 ```js
 import { compile } from "@tkesgar/vds";
 
-const entries = compile(`
+const output = compile(`
 [Sofia]
 Hello world!
 `);
 
-console.log(entries);
+console.log(output);
 ```
 
 Output:
 
 ```js
-[
-  {
-    id: "d5695140-0",
-    content: `<vds-message>
+{
+  entries: [
+    {
+      id: "d5695140-0",
+      content: `<vds-message>
   <template #speaker>
     <vds-speaker>Sofia</vds-speaker>
   </template>
 Hello world!
 </vds-message>`,
-  },
-];
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ### API Reference
 
 #### compile()
 
-Compiles a VDS source string into an array of dialogue entries. The compiler is synchronous and does not execute Vue expressions or render components.
+Compiles a VDS source string into messages and custom entries. The compiler is synchronous and does not execute Vue expressions or render components.
 
 ```ts
 export function compile(vds: string, opts?: VDSCompilerOptions): VDSCompilerOutput;
@@ -320,12 +408,15 @@ export interface VDSCompilerOptions {
   transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
 
   transformBody?: (body: string, context: VDSCompilerContext) => string;
+
+  transformCustom?: Record<string, (body: string, context: VDSCompilerContext) => unknown>;
 }
 
 export interface VDSCompilerContext {
   index: number;
   source: string;
   frontmatter: Record<string, unknown>;
+  type: string;
   speaker?: string;
   body: string;
 }
@@ -336,29 +427,42 @@ export interface VDSCompilerEntry {
   [key: string]: unknown;
 }
 
-export type VDSCompilerOutput = VDSCompilerEntry[];
+export interface VDSCompilerCustomEntry {
+  id: string;
+  content?: unknown;
+  [key: string]: unknown;
+}
+
+export interface VDSCompilerOutput {
+  entries: VDSCompilerEntry[];
+  customEntries: Record<string, VDSCompilerCustomEntry[]>;
+}
 ```
 
 Options:
 
-- `generateId`: generates an ID for entries without an explicit `id` (default: `{hash}-{index}`, where `hash` is the 8-character hex FNV-1a digest of the source with the BOM stripped, line endings normalized to LF, and surrounding whitespace trimmed, and `index` is the zero-based position of the entry in the output)
+- `generateId`: generates an ID for entries without an explicit `id` (default: `{hash}-{index}`, where `hash` is the 8-character hex FNV-1a digest of the source with the BOM stripped, line endings normalized to LF, and surrounding whitespace trimmed, and `index` is the zero-based position of the entry across all messages and custom entries)
   - If the entry already has an `id`, it is used instead and `generateId` is not called
 - `frontmatter`: provides default frontmatter attributes, either as an object or as a function receiving the context (default: empty object)
   - Defaults are merged shallowly with each entry's frontmatter, and the entry's keys win
-- `implicitFrontmatter`: recognize fence-less frontmatter blocks at the start of entries when they contain at least one attribute key (default: `true`); set to `false` to only recognize frontmatter delimited or terminated by `---`
+- `implicitFrontmatter`: recognize fence-less frontmatter blocks at the start of entries when they contain at least one attribute key or a `type` key (default: `true`); set to `false` to only recognize frontmatter delimited or terminated by `---`
 - `rootComponentName`: root component used to wrap each entry (default: `vds-message`)
 - `speakerComponentName`: component used to render the speaker (default: `vds-speaker`)
 - `speakerSlotName`: named slot containing the speaker (default: `speaker`)
 - `transformSpeaker`: optional transform function for the dialogue speaker before template generation; returning a falsy value omits the speaker slot
 - `transformBody`: optional transform function for the dialogue body before template generation
+- `transformCustom`: map of custom transform prefixes to handlers processing `<transform>/<name>` entry bodies; each handler receives `(body, context)` and returns the entry's `content` value. Unknown prefixes fail at compile time.
 
 ### Behavior
 
-- Entry metadata keys (without a leading dot) are copied to the entry object. All other keys become attributes of the root component, in source order. The text after the `.`, `.:`, or `.@` prefix is the attribute name.
+- `type` defaults to `message` and is not copied into entry metadata. `ignore`, `note`, and `comment` discard the entry without consuming an index; other types produce custom entries.
+- For message entries, metadata keys (without a leading dot) are copied to the entry object. All other keys become attributes of the root component, in source order. The text after the `.`, `.:`, or `.@` prefix is the attribute name.
+- For custom entries, metadata and dot-prefixed keys are copied verbatim (except `type`), no speaker or template is rendered, and `content` depends on the type prefix (`text`, `data`, or a custom transformer).
 - Literal values are serialized to JavaScript literals and bound as `:name="value"`. Dynamic values must be strings. Event values must be strings or arrays of strings, joined with `; `; an empty array omits the attribute.
-- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs, entry indentation, and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `speaker` and `body` are the parsed speaker and body, and `index` is the zero-based position in the output.
-- Empty entries (for example between consecutive `===` lines) are skipped and do not consume an index.
-- Invalid input throws an `Error` whose message starts with `VDS: entry <index>:`: invalid YAML, frontmatter that is not a mapping, an opening `---` without a closing `---`, non-string dynamic values, event values that are neither strings nor arrays of strings, invalid attribute names, a non-string `id`, a metadata key named `content`, and literal values other than primitives, arrays, and plain objects.
+- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs, entry indentation, and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `type` is the resolved type, `speaker` and `body` are the parsed speaker and body, and `index` is the zero-based position across non-discarded entries.
+- Empty entries (for example between consecutive `===` lines) are skipped and do not consume an index. Entries with `type: ignore`, `type: note`, or `type: comment` are discarded without consuming an index and without reserving an ID.
+- IDs must be unique across all messages and custom entries; duplicate explicit or generated IDs are rejected.
+- Invalid input throws an `Error` whose message starts with `VDS: entry <index>:`: invalid YAML, frontmatter that is not a mapping, an opening `---` without a closing `---`, non-string dynamic values, event values that are neither strings nor arrays of strings, invalid attribute names, invalid or conflicting types, non-object `data` content, missing `transformCustom`, duplicate IDs, a non-string `id`, a metadata key named `content`, and literal values other than primitives, arrays, and plain objects.
 - Directives such as `v-if` cannot be set on the root component through frontmatter keys; use body markup instead.
 
 Complete example:
@@ -366,7 +470,7 @@ Complete example:
 ```js
 import { compile } from "@tkesgar/vds";
 
-const entries = compile(source, {
+const output = compile(source, {
   generateId: ({ index }) => `entry-${index + 1}`,
 
   frontmatter: {
@@ -401,11 +505,12 @@ I've been waiting for you.
 Output:
 
 ```js
-[
-  {
-    id: "entry-1",
-    chapter: "introduction",
-    content: `<dialogue-message :speed="60" @complete="dialogue.next">
+{
+  entries: [
+    {
+      id: "entry-1",
+      chapter: "introduction",
+      content: `<dialogue-message :speed="60" @complete="dialogue.next">
   <template #speaker>
     <dialogue-character>Sofia</dialogue-character>
   </template>
@@ -415,8 +520,10 @@ Hello, {{ player.name }}!
 
 I've been waiting for you.
 </dialogue-message>`,
-  },
-];
+    },
+  ],
+  customEntries: {},
+}
 ```
 
 ## Vite plugin
@@ -434,15 +541,15 @@ export default defineConfig({
 ```
 
 ```js
-import entries from "./dialogue.vds";
+import output from "./dialogue.vds";
 ```
 
 The plugin accepts the same options as `compile()`. Imports with a `?raw` or `?url` query are left to Vite's asset handling. For TypeScript, declare the module:
 
 ```ts
 declare module "*.vds" {
-  const entries: import("@tkesgar/vds").VDSCompilerOutput;
-  export default entries;
+  const output: import("@tkesgar/vds").VDSCompilerOutput;
+  export default output;
 }
 ```
 

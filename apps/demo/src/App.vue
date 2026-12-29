@@ -5,7 +5,7 @@ import dialogueSource from "./dialogue.vds?raw";
 import CompiledMessage from "./components/CompiledMessage.vue";
 import { dialogue, player } from "./dialogue-state";
 
-const entries = compile(dialogueSource, {
+const { entries } = compile(dialogueSource, {
   transformBody: (body) => body.replaceAll("[pause]", '<vds-pause :duration="500" />'),
 });
 

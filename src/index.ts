@@ -3,12 +3,14 @@ import { hashSource } from "./hash";
 import { renderEntry, serializeLiteral, type TemplateAttribute } from "./template";
 
 export interface VDSCompilerContext {
-  /** Zero-based position of the entry in the output array. */
+  /** Zero-based position of the compiled entry across messages and custom entries. */
   index: number;
   /** The entry's own source, with leading tabs, entry indentation, and surrounding blank lines removed. */
   source: string;
   /** The entry's own parsed frontmatter, including attribute keys. */
   frontmatter: Record<string, unknown>;
+  /** Resolved entry type, defaulting to "message". */
+  type: string;
   speaker?: string;
   body: string;
 }
@@ -18,13 +20,15 @@ export interface VDSCompilerOptions {
   frontmatter?:
     | Record<string, unknown>
     | ((context: VDSCompilerContext) => Record<string, unknown>);
-  /** Recognize fence-less frontmatter that contains an attribute key. Defaults to `true`. */
+  /** Recognize fence-less frontmatter that contains an attribute key or a `type` key. Defaults to `true`. */
   implicitFrontmatter?: boolean;
   rootComponentName?: string;
   speakerComponentName?: string;
   speakerSlotName?: string;
   transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
   transformBody?: (body: string, context: VDSCompilerContext) => string;
+  /** Processes bodies of `<transform>/<name>` custom entries, keyed by transform prefix. */
+  transformCustom?: Record<string, (body: string, context: VDSCompilerContext) => unknown>;
 }
 
 export interface VDSCompilerEntry {
@@ -33,27 +37,71 @@ export interface VDSCompilerEntry {
   [key: string]: unknown;
 }
 
-export type VDSCompilerOutput = VDSCompilerEntry[];
+export interface VDSCompilerCustomEntry {
+  id: string;
+  content?: unknown;
+  [key: string]: unknown;
+}
+
+export interface VDSCompilerOutput {
+  entries: VDSCompilerEntry[];
+  customEntries: Record<string, VDSCompilerCustomEntry[]>;
+}
 
 const SEPARATOR = "===";
 const FRONTMATTER_FENCE = "---";
 const BLANK = /^\s*$/;
 const ATTRIBUTE_NAME = /^[^\s"'<>/=]+$/;
 const ATTRIBUTE_KEY = /^\.(?:[:@])?[^\s:"'<>/=]+:(?=\s|$)/;
-const METADATA_KEY = /^[A-Za-z_][\w-]*:(?=\s|$)/;
+const METADATA_KEY = /^([A-Za-z_][\w-]*):(?=\s|$)/;
 const SEQUENCE_ITEM = /^\s*-(?:\s|$)/;
 
 const DEFAULT_ROOT_COMPONENT = "vds-message";
 const DEFAULT_SPEAKER_COMPONENT = "vds-speaker";
 const DEFAULT_SPEAKER_SLOT = "speaker";
+const DISCARD_TYPES = new Set(["ignore", "note", "comment"]);
+
+type CustomContent = { kind: "text" } | { kind: "data" } | { kind: "transform"; type: string };
+
+interface ParsedType {
+  kind: "message" | "discard" | "custom";
+  content?: CustomContent;
+  name?: string;
+}
+
+type CompileResult =
+  | { kind: "discard" }
+  | { kind: "message"; entry: VDSCompilerEntry }
+  | { kind: "custom"; name: string; modeKey: string; entry: VDSCompilerCustomEntry };
 
 export function compile(vds: string, opts: VDSCompilerOptions = {}): VDSCompilerOutput {
   const source = normalizeSource(vds);
   const hash = hashSource(source.trim());
-  const output: VDSCompilerOutput = [];
+  const output: VDSCompilerOutput = { entries: [], customEntries: {} };
+  const seenIds = new Set<string>();
+  const customModes = new Map<string, string>();
+  let index = 0;
 
   for (const lines of splitEntries(source)) {
-    output.push(compileEntry(lines, output.length, hash, opts));
+    const result = compileEntry(lines, index, hash, opts);
+    if (result.kind === "discard") continue;
+
+    const id = result.entry.id;
+    if (seenIds.has(id)) fail(index, `duplicate id "${id}"`);
+    seenIds.add(id);
+
+    if (result.kind === "message") {
+      output.entries.push(result.entry);
+    } else {
+      const previousMode = customModes.get(result.name);
+      if (previousMode !== undefined && previousMode !== result.modeKey) {
+        fail(index, `conflicting content types for custom entry "${result.name}"`);
+      }
+      customModes.set(result.name, result.modeKey);
+      (output.customEntries[result.name] ??= []).push(result.entry);
+    }
+
+    index += 1;
   }
 
   return output;
@@ -64,23 +112,73 @@ function compileEntry(
   index: number,
   hash: string,
   opts: VDSCompilerOptions,
-): VDSCompilerEntry {
+): CompileResult {
   const source = lines.join("\n");
   const {
     frontmatter: own,
     speaker,
     body,
   } = parseEntry(lines, index, opts.implicitFrontmatter !== false);
-  const context: VDSCompilerContext = { index, source, frontmatter: own, speaker, body };
+  const initialContext: VDSCompilerContext = {
+    index,
+    source,
+    frontmatter: own,
+    type: typeof own.type === "string" ? own.type : "message",
+    speaker,
+    body,
+  };
 
   const defaults =
-    typeof opts.frontmatter === "function" ? opts.frontmatter(context) : (opts.frontmatter ?? {});
+    typeof opts.frontmatter === "function"
+      ? opts.frontmatter(initialContext)
+      : (opts.frontmatter ?? {});
   const merged = { ...defaults, ...own };
+  const parsedType = parseType(merged.type, index);
+  if (parsedType.kind === "discard") return { kind: "discard" };
+
+  const context: VDSCompilerContext = {
+    ...initialContext,
+    type: parsedType.kind === "message" ? "message" : (merged.type as string),
+  };
+
+  if (parsedType.kind === "custom") {
+    if ("content" in merged) fail(index, 'metadata key "content" is reserved');
+
+    const metadata: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(merged)) {
+      if (key === "type") continue;
+      metadata[key] = value;
+    }
+
+    const id = resolveId(metadata, context, hash, opts);
+    const entry: VDSCompilerCustomEntry = { id, ...metadata };
+    const content = parsedType.content!;
+
+    if (content.kind === "data") {
+      entry.content = parseCustomData(body, index);
+    } else if (content.kind === "transform") {
+      const transform =
+        opts.transformCustom && Object.hasOwn(opts.transformCustom, content.type)
+          ? opts.transformCustom[content.type]
+          : undefined;
+      if (typeof transform !== "function") {
+        fail(index, `missing "transformCustom" handler for type "${content.type}"`);
+      }
+      const transformed = transform(body, context);
+      if (transformed !== undefined) entry.content = transformed;
+    } else if (body !== "") {
+      entry.content = body;
+    }
+
+    const modeKey = content.kind === "transform" ? `transform:${content.type}` : content.kind;
+    return { kind: "custom", name: parsedType.name!, modeKey, entry };
+  }
 
   const metadata: Record<string, unknown> = {};
   const attributes: TemplateAttribute[] = [];
 
   for (const [key, value] of Object.entries(merged)) {
+    if (key === "type") continue;
     if (key.startsWith(".:") || key.startsWith(".@")) {
       const name = key.slice(2);
       assertAttributeName(index, key, name);
@@ -126,7 +224,53 @@ function compileEntry(
     body: transformedBody,
   });
 
-  return { id, ...metadata, content };
+  return { kind: "message", entry: { id, ...metadata, content } };
+}
+
+function parseType(value: unknown, index: number): ParsedType {
+  if (value === undefined) return { kind: "message" };
+  if (typeof value !== "string") fail(index, '"type" must be a string');
+  if (value === "message") return { kind: "message" };
+  if (DISCARD_TYPES.has(value)) return { kind: "discard" };
+
+  const slash = value.indexOf("/");
+  if (slash === -1) {
+    if (!/^[^\s/]+$/.test(value)) fail(index, `invalid type "${value}"`);
+    return { kind: "custom", content: { kind: "text" }, name: value };
+  }
+
+  const prefix = value.slice(0, slash);
+  const name = value.slice(slash + 1);
+  if (!/^[^\s/]+$/.test(prefix) || !/^[^\s/]+$/.test(name)) {
+    fail(index, `invalid type "${value}"`);
+  }
+  const content: CustomContent =
+    prefix === "text"
+      ? { kind: "text" }
+      : prefix === "data"
+        ? { kind: "data" }
+        : { kind: "transform", type: prefix };
+  return { kind: "custom", content, name };
+}
+
+function parseCustomData(body: string, index: number): Record<string, unknown> {
+  if (body.trim() === "") fail(index, "data custom entry body must be a YAML mapping");
+
+  let value: unknown;
+  try {
+    value = load(body);
+  } catch (error) {
+    fail(
+      index,
+      `invalid custom content: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    fail(index, "data custom entry body must be a YAML mapping");
+  }
+
+  return value as Record<string, unknown>;
 }
 
 /**
@@ -228,6 +372,7 @@ function splitImplicitFrontmatter(
   lines: string[],
 ): { frontmatterLines: string[]; bodyLines: string[] } | undefined {
   let hasAttribute = false;
+  let hasType = false;
   let lastKeyEmpty = false;
   let blockScalar = false;
   let end = 0;
@@ -271,6 +416,7 @@ function splitImplicitFrontmatter(
     if (!hasAttribute) {
       const metadata = METADATA_KEY.exec(line);
       if (metadata) {
+        if (metadata[1] === "type") hasType = true;
         const value = yamlValue(line, metadata[0].length);
         lastKeyEmpty = value === "" || value.startsWith("#");
         blockScalar = isBlockScalarHeader(value);
@@ -287,7 +433,7 @@ function splitImplicitFrontmatter(
     break;
   }
 
-  if (!hasAttribute) return undefined;
+  if (!hasAttribute && !hasType) return undefined;
 
   // An explicit terminator right after the block is optional and consumed.
   let bodyStart = end;

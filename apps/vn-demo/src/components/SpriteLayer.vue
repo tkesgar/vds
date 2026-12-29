@@ -23,17 +23,18 @@ const visible = computed(() => {
 
 <template>
   <TransitionGroup name="sprite" tag="div" class="stage__sprites">
-    <img
+    <div
       v-for="sprite in visible"
       :key="sprite.id"
       class="sprite"
       :class="{ 'sprite--dimmed': sprite.dimmed }"
-      :src="sprite.src"
-      :alt="sprite.id"
+      :data-sprite-id="sprite.id"
       :style="{
         left: sprite.left,
         '--move-duration': `${sprite.moveDuration}ms`,
       }"
-    />
+    >
+      <img class="sprite__image" :src="sprite.src" :alt="sprite.id" />
+    </div>
   </TransitionGroup>
 </template>

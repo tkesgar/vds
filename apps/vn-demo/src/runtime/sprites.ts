@@ -1,4 +1,5 @@
-import { reactive, ref } from "vue";
+import { nextTick, reactive, ref } from "vue";
+import { playAnimation } from "./animations";
 import { resolveImage } from "./images";
 
 export type SpritePosition = "left" | "center" | "right";
@@ -17,6 +18,7 @@ export interface SpriteManager {
   clear(): void;
   move(id: string, position: SpritePosition, duration?: number): Promise<void>;
   setVariant(id: string, variant: string): void;
+  animate(id: string, name: string): void;
   focus(...ids: string[]): void;
   focusAll(): void;
 }
@@ -76,6 +78,23 @@ export const sprites: SpriteManager = {
       return;
     }
     setVariantOn(sprite, variant);
+  },
+
+  animate(id, name) {
+    if (!spritesState[id]) {
+      console.warn(`[vn-demo] Cannot animate hidden sprite "${id}"`);
+      return;
+    }
+    void nextTick(() => {
+      const element = document.querySelector<HTMLElement>(
+        `.sprite[data-sprite-id="${id}"] .sprite__image`,
+      );
+      if (!element) {
+        console.warn(`[vn-demo] Cannot find element for sprite "${id}"`);
+        return;
+      }
+      playAnimation(element, name);
+    });
   },
 
   focus(...ids) {

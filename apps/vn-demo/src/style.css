@@ -67,13 +67,18 @@ body {
   position: absolute;
   bottom: 0;
   height: 88%;
-  width: auto;
   transform: translateX(-50%);
   transition:
     left var(--move-duration, 400ms) ease,
     filter 250ms ease,
     opacity 250ms ease;
   filter: drop-shadow(0 0 1.4cqw rgb(0 0 0 / 55%));
+}
+
+.sprite__image {
+  display: block;
+  height: 100%;
+  width: auto;
 }
 
 .sprite--dimmed {

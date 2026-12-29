@@ -1,3 +1,54 @@
+=== ANIMATIONS
+=== ==========
+    type: data/animation
+    name: bounce
+
+    y:
+      - to: -18
+        duration: 220
+        ease: outQuad
+      - to: 0
+        duration: 420
+        ease: outBounce
+    scale:
+      - to: 1.04
+        duration: 220
+        ease: outQuad
+      - to: 1
+        duration: 420
+        ease: outBounce
+===
+    type: data/animation
+    name: shake
+
+    x:
+      - to: -8
+        duration: 70
+        ease: outQuad
+      - to: 8
+        duration: 70
+        ease: outQuad
+      - to: -5
+        duration: 70
+        ease: outQuad
+      - to: 5
+        duration: 70
+        ease: outQuad
+      - to: 0
+        duration: 90
+        ease: outQuad
+===
+    type: data/animation
+    name: pop
+
+    scale:
+      - to: 1.08
+        duration: 150
+        ease: outQuad
+      - to: 1
+        duration: 300
+        ease: outBack
+===
 === INTRODUCTION
 === ============
     label: introduction
@@ -5,16 +56,22 @@
 
     At a roadside tavern, Morfo discovers that being handsome is sometimes a terrible inconvenience.
 ===
-    .@enter: $sprites.show('morfo', 'center', 'neutral')
+    .@enter:
+      - $sprites.show('morfo', 'center', 'neutral')
+      - $sprites.animate('morfo', 'bounce')
 
     Morfo sits at a table, blissfully unaware of the romantic catastrophe approaching him.
 ===
-    .@enter: $sprites.show('ganska', 'left', 'happy')
+    .@enter:
+      - $sprites.show('ganska', 'left', 'happy')
+      - $sprites.animate('ganska', 'pop')
 
     [Ganska]
     Morfo, darling. I've packed your lunch, washed your cloak, and prepared a warm bath.
 ===
-    .@enter: $sprites.show('finna', 'right', 'smug')
+    .@enter:
+      - $sprites.show('finna', 'right', 'smug')
+      - $sprites.animate('finna', 'pop')
 
     [Finna]
     How adorable. I've prepared a portal to the Demon Realm, three stolen treasures, and a dragon who wants us dead.
@@ -34,17 +91,23 @@
     [Ganska]
     Or we could simply grow old together, surrounded by children and grandchildren.
 ===
-    .@enter: $sprites.setVariant('finna', 'angry')
+    .@enter:
+      - $sprites.setVariant('finna', 'angry')
+      - $sprites.animate('finna', 'shake')
 
     [Finna]
     Boring!
 ===
-    .@enter: $sprites.setVariant('ganska', 'angry')
+    .@enter:
+      - $sprites.setVariant('ganska', 'angry')
+      - $sprites.animate('ganska', 'shake')
 
     [Ganska]
     Reckless!
 ===
-    .@enter: $sprites.setVariant('morfo', 'worried')
+    .@enter:
+      - $sprites.setVariant('morfo', 'worried')
+      - $sprites.animate('morfo', 'shake')
 
     [Morfo]
     Beautiful. They're both beautiful. I'm going to die.
@@ -146,7 +209,9 @@
     [Finna]
     IT IS! LOOK AT THE SUNSET!
 ===
-    .@enter: $sprites.setVariant('morfo', 'worried')
+    .@enter:
+      - $sprites.setVariant('morfo', 'worried')
+      - $sprites.animate('morfo', 'shake')
 
     [Morfo]
     WE'RE BEING CHASED BY AN ARMY!
@@ -210,7 +275,9 @@
     [Finna]
     Oho? Our handsome little hero has finally grown a backbone!
 ===
-    .@enter: $sprites.setVariant('morfo', 'worried')
+    .@enter:
+      - $sprites.setVariant('morfo', 'worried')
+      - $sprites.animate('morfo', 'shake')
 
     [Morfo]
     So... you're not angry?
