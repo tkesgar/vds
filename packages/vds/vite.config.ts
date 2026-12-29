@@ -5,12 +5,14 @@ export default defineConfig({
   plugins: [dts({ include: ["src"], exclude: ["src/**/*.test.ts"] })],
   build: {
     lib: {
-      entry: "src/index.ts",
+      entry: {
+        index: "src/index.ts",
+        vite: "src/vite.ts",
+      },
       formats: ["es"],
-      fileName: "index",
     },
     rollupOptions: {
-      external: ["js-yaml"],
+      external: ["js-yaml", "vite"],
     },
     sourcemap: true,
   },

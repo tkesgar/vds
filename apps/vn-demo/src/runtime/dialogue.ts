@@ -1,9 +1,9 @@
-import { compile, type VDSCompilerEntry } from "@tkesgar/vds";
+import type { VDSCompilerEntry } from "@tkesgar/vds";
 import { reactive } from "vue";
-import source from "../assets/vn-script.vds?raw";
+import compiledEntries from "../assets/vn-script.vds";
 import { sprites } from "./sprites";
 
-export const entries: VDSCompilerEntry[] = compile(source);
+export const entries: VDSCompilerEntry[] = compiledEntries;
 
 interface DialogueSession {
   index: number;

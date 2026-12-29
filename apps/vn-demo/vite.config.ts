@@ -1,13 +1,11 @@
-import { fileURLToPath, URL } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
+import { vds } from "../../packages/vds/src/vite";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), vds()],
   resolve: {
     alias: {
-      // Consume the compiler source directly so edits hot-reload without a library build.
-      "@tkesgar/vds": fileURLToPath(new URL("../../packages/vds/src/index.ts", import.meta.url)),
       // The full build includes the runtime template compiler that the generated templates need.
       vue: "vue/dist/vue.esm-bundler.js",
     },

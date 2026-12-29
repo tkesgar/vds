@@ -383,6 +383,33 @@ I've been waiting for you.
 ];
 ```
 
+## Vite plugin
+
+The `@tkesgar/vds/vite` entry provides a Vite plugin that compiles `.vds` imports at build time, so the compiler and YAML parser stay out of the client bundle:
+
+```js
+// vite.config.js
+import { defineConfig } from "vite";
+import { vds } from "@tkesgar/vds/vite";
+
+export default defineConfig({
+  plugins: [vds()],
+});
+```
+
+```js
+import entries from "./dialogue.vds";
+```
+
+The plugin accepts the same options as `compile()`. Imports with a `?raw` or `?url` query are left to Vite's asset handling. For TypeScript, declare the module:
+
+```ts
+declare module "*.vds" {
+  const entries: import("@tkesgar/vds").VDSCompilerOutput;
+  export default entries;
+}
+```
+
 ## License
 
 MIT

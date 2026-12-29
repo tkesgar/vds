@@ -51,6 +51,12 @@
         "vite-plugin-dts": "^5.1.2",
         "vitest": "^5.1.2",
       },
+      "peerDependencies": {
+        "vite": ">=5",
+      },
+      "optionalPeers": [
+        "vite",
+      ],
     },
   },
   "packages": {
