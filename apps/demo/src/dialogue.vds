@@ -2,19 +2,20 @@ id: greeting
 .speed: 30
 .:variant: "player.hasMetSofia ? 'happy' : 'curious'"
 .@complete: dialogue.next
----
+
 [Sofia]
 Hello, {{ player.name }}! I am Sofia.
 ===
 id: question
 .speed: 45
 .@complete: dialogue.next
----
+
 [Lio]
 Who are you? [pause]
 ===
 id: vue-features
 ---
+
 [Sofia]
 <p v-if="player.hasMetSofia">Welcome back!</p>
 <p v-else>Have we met before?</p>
@@ -23,4 +24,5 @@ id: vue-features
 ===
 id: narration
 ---
+
 Click the message or press Next to continue.

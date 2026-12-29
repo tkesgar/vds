@@ -26,6 +26,20 @@ describe("vds Vite plugin", () => {
     expect(result.code).toContain("<dialogue-message>Hi</dialogue-message>");
   });
 
+  it("forwards implicitFrontmatter: false", () => {
+    const source = ".speed: 30\nHello";
+    const result = transform(
+      vds({ implicitFrontmatter: false }),
+      source,
+      "/project/dialogue.vds",
+    ) as {
+      code: string;
+    };
+    expect(result.code).toBe(
+      `export default ${JSON.stringify(compile(source, { implicitFrontmatter: false }))};\n`,
+    );
+  });
+
   it("ignores other files and raw or url queries", () => {
     const plugin = vds();
     expect(transform(plugin, "Hi", "/project/other.txt")).toBeNull();

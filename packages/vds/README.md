@@ -11,7 +11,7 @@ VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries 
 - Blank lines inside an entry are preserved in the body. Blank lines at the edges of an entry, and blank lines right after the frontmatter or speaker line, are removed.
 - An entry may have no body (for example, to show a full-screen CG). Its root component is still generated with any attributes and slots.
 - An entry with no frontmatter, speaker, or body is discarded entirely and does not consume an index.
-- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter.
+- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter. With `implicitFrontmatter` enabled (default), frontmatter containing at least one attribute key may also be written without fences and ends at a blank line; see [Implicit frontmatter](#implicit-frontmatter).
 - After the frontmatter, if the first line begins with `[` and ends with `]`, it declares a speaker. The rest of the entry is the body. Entries without a speaker line are narration.
 - The compiler wraps the body in `<vds-message>` and generates a `#speaker` slot with `<vds-speaker>` when a speaker is present.
 - Native Vue interpolation, HTML, directives, and custom component tags are preserved.
@@ -86,6 +86,28 @@ Dynamic expressions and handlers are preserved as-is in the template, except tha
 ```yaml
 .:variant: "player.hasMetSofia ? 'happy' : 'curious'"
 ```
+
+### Implicit frontmatter
+
+With `implicitFrontmatter` enabled (the default), frontmatter can be written at the top of an entry without `---` fences and separated from the body by a blank line:
+
+```vds
+id: intro-1
+.speed: 30
+
+[Ganska]
+Hello world!
+```
+
+The compiler scans from the start of the entry while lines are:
+
+- YAML comments;
+- plain metadata keys (`name: value`) before the first attribute key;
+- attribute keys (`.name`, `.:name`, or `.@name`), their indented block-scalar values (`|` or `>`), and `- ` sequence items following an empty value.
+
+A blank line ends the block and separates frontmatter from the body; blank lines inside a block-scalar value remain part of that value. The block counts as frontmatter only if it contains at least one attribute key, so narration such as `Alice: Hello` or a lone `id: intro` line stays in the body. Scanning also ends at the first line that is not part of the block, such as a speaker declaration or body text. A `---` line immediately after an implicit block is consumed as an optional terminator.
+
+Plain metadata and attribute keys must be simple identifiers; quote keys or use an explicit fenced block for more complex YAML. Set `implicitFrontmatter: false` to restore fence-only parsing, or use `---` fences when a body line would otherwise look like frontmatter.
 
 ### Literal attributes and metadata
 
@@ -278,6 +300,8 @@ export interface VDSCompilerOptions {
     | Record<string, unknown>
     | ((context: VDSCompilerContext) => Record<string, unknown>);
 
+  implicitFrontmatter?: boolean;
+
   rootComponentName?: string;
   speakerComponentName?: string;
   speakerSlotName?: string;
@@ -310,6 +334,7 @@ Options:
   - If the entry already has an `id`, it is used instead and `generateId` is not called
 - `frontmatter`: provides default frontmatter attributes, either as an object or as a function receiving the context (default: empty object)
   - Defaults are merged shallowly with each entry's frontmatter, and the entry's keys win
+- `implicitFrontmatter`: recognize fence-less frontmatter blocks at the start of entries when they contain at least one attribute key (default: `true`); set to `false` to only recognize frontmatter delimited or terminated by `---`
 - `rootComponentName`: root component used to wrap each entry (default: `vds-message`)
 - `speakerComponentName`: component used to render the speaker (default: `vds-speaker`)
 - `speakerSlotName`: named slot containing the speaker (default: `speaker`)

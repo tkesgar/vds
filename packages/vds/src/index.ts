@@ -18,6 +18,8 @@ export interface VDSCompilerOptions {
   frontmatter?:
     | Record<string, unknown>
     | ((context: VDSCompilerContext) => Record<string, unknown>);
+  /** Recognize fence-less frontmatter that contains an attribute key. Defaults to `true`. */
+  implicitFrontmatter?: boolean;
   rootComponentName?: string;
   speakerComponentName?: string;
   speakerSlotName?: string;
@@ -37,6 +39,9 @@ const SEPARATOR = "===";
 const FRONTMATTER_FENCE = "---";
 const BLANK = /^\s*$/;
 const ATTRIBUTE_NAME = /^[^\s"'<>/=]+$/;
+const ATTRIBUTE_KEY = /^\.(?:[:@])?[^\s:"'<>/=]+:(?=\s|$)/;
+const METADATA_KEY = /^[A-Za-z_][\w-]*:(?=\s|$)/;
+const SEQUENCE_ITEM = /^\s*-(?:\s|$)/;
 
 const DEFAULT_ROOT_COMPONENT = "vds-message";
 const DEFAULT_SPEAKER_COMPONENT = "vds-speaker";
@@ -61,7 +66,11 @@ function compileEntry(
   opts: VDSCompilerOptions,
 ): VDSCompilerEntry {
   const source = lines.join("\n");
-  const { frontmatter: own, speaker, body } = parseEntry(lines, index);
+  const {
+    frontmatter: own,
+    speaker,
+    body,
+  } = parseEntry(lines, index, opts.implicitFrontmatter !== false);
   const context: VDSCompilerContext = { index, source, frontmatter: own, speaker, body };
 
   const defaults =
@@ -158,8 +167,9 @@ function resolveId(
 function parseEntry(
   lines: string[],
   index: number,
+  implicitFrontmatter: boolean,
 ): Pick<VDSCompilerContext, "frontmatter" | "speaker" | "body"> {
-  const { frontmatterLines, bodyLines } = splitFrontmatter(lines, index);
+  const { frontmatterLines, bodyLines } = splitFrontmatter(lines, index, implicitFrontmatter);
   const frontmatter = parseFrontmatter(frontmatterLines, index);
 
   const remaining = trimLeadingBlankLines(bodyLines);
@@ -185,18 +195,120 @@ function parseEntry(
 function splitFrontmatter(
   lines: string[],
   index: number,
+  implicitFrontmatter: boolean,
 ): { frontmatterLines: string[]; bodyLines: string[] } {
-  const isFence = (line: string) => line.trim() === FRONTMATTER_FENCE;
-
   if (lines.length > 0 && isFence(lines[0]!)) {
     const close = findFence(lines, 1, isFence);
     if (close === -1) fail(index, 'opening "---" has no closing "---"');
     return { frontmatterLines: lines.slice(1, close), bodyLines: lines.slice(close + 1) };
   }
 
+  if (implicitFrontmatter) {
+    const implicit = splitImplicitFrontmatter(lines);
+    if (implicit) return implicit;
+  }
+
   const close = findFence(lines, 0, isFence);
   if (close === -1) return { frontmatterLines: [], bodyLines: lines };
   return { frontmatterLines: lines.slice(0, close), bodyLines: lines.slice(close + 1) };
+}
+
+function isFence(line: string): boolean {
+  return line.trim() === FRONTMATTER_FENCE;
+}
+
+/**
+ * Detects frontmatter written without `---` fences at the top of an entry.
+ * Only scans leading metadata and attribute lines, so plain prose (including
+ * `Name: dialogue` lines) stays in the body unless an attribute key appears.
+ * Returns undefined when the block contains no attribute key, letting the
+ * normal parsing path treat the entry as fence-only or fence-free text.
+ */
+function splitImplicitFrontmatter(
+  lines: string[],
+): { frontmatterLines: string[]; bodyLines: string[] } | undefined {
+  let hasAttribute = false;
+  let lastKeyEmpty = false;
+  let blockScalar = false;
+  let end = 0;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+
+    // Indented lines following a block scalar header (`|` or `>`) belong to
+    // that value. A blank line inside it stays part of the scalar only when
+    // the next non-blank line is still indented; otherwise it ends the block.
+    if (blockScalar) {
+      if (BLANK.test(line)) {
+        const next = nextNonBlankLine(lines, i + 1);
+        if (next !== -1 && /^\s/.test(lines[next]!)) continue;
+        break;
+      }
+      if (/^\s/.test(line)) {
+        end = i + 1;
+        continue;
+      }
+      blockScalar = false;
+    }
+
+    // A blank line separates the frontmatter block from the body.
+    if (BLANK.test(line)) break;
+    if (line.trimStart().startsWith("#")) {
+      end = i + 1;
+      continue;
+    }
+
+    const attribute = ATTRIBUTE_KEY.exec(line);
+    if (attribute) {
+      hasAttribute = true;
+      const value = yamlValue(line, attribute[0].length);
+      lastKeyEmpty = value === "" || value.startsWith("#");
+      blockScalar = isBlockScalarHeader(value);
+      end = i + 1;
+      continue;
+    }
+
+    if (!hasAttribute) {
+      const metadata = METADATA_KEY.exec(line);
+      if (metadata) {
+        const value = yamlValue(line, metadata[0].length);
+        lastKeyEmpty = value === "" || value.startsWith("#");
+        blockScalar = isBlockScalarHeader(value);
+        end = i + 1;
+        continue;
+      }
+    }
+
+    if (lastKeyEmpty && SEQUENCE_ITEM.test(line)) {
+      end = i + 1;
+      continue;
+    }
+
+    break;
+  }
+
+  if (!hasAttribute) return undefined;
+
+  // An explicit terminator right after the block is optional and consumed.
+  let bodyStart = end;
+  if (bodyStart < lines.length && isFence(lines[bodyStart]!)) bodyStart += 1;
+
+  return { frontmatterLines: lines.slice(0, end), bodyLines: lines.slice(bodyStart) };
+}
+
+function yamlValue(line: string, keyLength: number): string {
+  return line.slice(keyLength).trimStart();
+}
+
+function nextNonBlankLine(lines: string[], from: number): number {
+  for (let i = from; i < lines.length; i += 1) {
+    if (!BLANK.test(lines[i]!)) return i;
+  }
+  return -1;
+}
+
+function isBlockScalarHeader(value: string): boolean {
+  return /^[|>][+-]?\d*[+-]?\s*(?:#.*)?$/.test(value);
 }
 
 function findFence(lines: string[], from: number, matches: (line: string) => boolean): number {

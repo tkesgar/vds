@@ -409,6 +409,128 @@ describe("frontmatter", () => {
   });
 });
 
+describe("implicit frontmatter", () => {
+  it("recognizes metadata and attributes without fences", () => {
+    expect(compile("id: intro\n.speed: 30\nHello")).toEqual([
+      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+    ]);
+  });
+
+  it("accepts an optional trailing --- terminator", () => {
+    expect(compile("id: intro\n.speed: 30\n---\nHello")).toEqual([
+      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+    ]);
+  });
+
+  it("produces the same output as fenced frontmatter", () => {
+    const fenced = compile(
+      "id: intro\n.speed: 30\n.@enter: scene.setBackground('tavern')\n---\n[Sofia]\nHello",
+    );
+    const implicit = compile(
+      "id: intro\n.speed: 30\n.@enter: scene.setBackground('tavern')\n\n[Sofia]\nHello",
+    );
+    expect(implicit).toEqual(fenced);
+  });
+
+  it("uses a blank line to separate frontmatter from the body", () => {
+    expect(compile("id: intro\n.speed: 30\n\nHello")).toEqual([
+      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+    ]);
+  });
+
+  it("stops implicit frontmatter at the first blank line", () => {
+    expect(contents(".speed: 30\n\n.other: 1\nBody")).toEqual([
+      `<vds-message :speed="30">.other: 1\nBody</vds-message>`,
+    ]);
+    expect(contents("id: intro\n\n.speed: 30\nHello")).toEqual([
+      "<vds-message>id: intro\n\n.speed: 30\nHello</vds-message>",
+    ]);
+  });
+
+  it("leaves metadata-only lines and screenplay-style dialogue in the body", () => {
+    expect(contents("id: intro\nHello")).toEqual(["<vds-message>id: intro\nHello</vds-message>"]);
+    expect(contents("Alice: Hello\nBob: Hi")).toEqual([
+      "<vds-message>Alice: Hello\nBob: Hi</vds-message>",
+    ]);
+  });
+
+  it("stops recognizing metadata after the first attribute key", () => {
+    expect(contents(".speed: 30\nTime: 10:00\nBob: Hi")).toEqual([
+      `<vds-message :speed="30">Time: 10:00\nBob: Hi</vds-message>`,
+    ]);
+  });
+
+  it("leaves speaker declarations out of the frontmatter block", () => {
+    expect(contents(".speed: 30\n[Sofia]\nHello")).toEqual([
+      [
+        '<vds-message :speed="30">',
+        "  <template #speaker>",
+        "    <vds-speaker>Sofia</vds-speaker>",
+        "  </template>",
+        "Hello",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("supports comments and sequences after empty values", () => {
+    const vds = [
+      "# opening comment",
+      "id: intro",
+      ".@enter:",
+      "  - scene.setBackground('tavern')",
+      "  - sprites.clear()",
+      "",
+      "Hello",
+    ].join("\n");
+
+    expect(compile(vds)).toEqual([
+      {
+        id: "intro",
+        content: `<vds-message @enter="scene.setBackground('tavern'); sprites.clear()">Hello</vds-message>`,
+      },
+    ]);
+  });
+
+  it("supports block scalar values", () => {
+    expect(contents(".note: |-\n  line one\n  line two\n\nHello")).toEqual([
+      `<vds-message :note="'line one\\nline two'">Hello</vds-message>`,
+    ]);
+  });
+
+  it("keeps blank lines inside a block scalar value", () => {
+    expect(contents(".note: |-\n  line one\n\n  line two\n\nHello")).toEqual([
+      `<vds-message :note="'line one\\n\\nline two'">Hello</vds-message>`,
+    ]);
+  });
+
+  it("compiles multiple implicit entries independently", () => {
+    const entries = compile(".speed: 10\nFirst\n===\n.next: true\nSecond");
+    expect(entries.map((entry) => entry.content)).toEqual([
+      `<vds-message :speed="10">First</vds-message>`,
+      `<vds-message :next="true">Second</vds-message>`,
+    ]);
+  });
+
+  it("reports invalid YAML in implicit frontmatter", () => {
+    expect(() => compile(".speed: [unclosed\nHello")).toThrow(
+      /^VDS: entry 0: invalid frontmatter: /,
+    );
+  });
+
+  it("can be disabled with implicitFrontmatter: false", () => {
+    expect(contents(".speed: 30\nHello", { implicitFrontmatter: false })).toEqual([
+      "<vds-message>.speed: 30\nHello</vds-message>",
+    ]);
+    expect(contents(".speed: 30\n---\nHello", { implicitFrontmatter: false })).toEqual([
+      `<vds-message :speed="30">Hello</vds-message>`,
+    ]);
+    expect(contents("---\n.speed: 30\n---\nHello", { implicitFrontmatter: false })).toEqual([
+      `<vds-message :speed="30">Hello</vds-message>`,
+    ]);
+  });
+});
+
 describe("attribute keys", () => {
   it("serializes literal values as JavaScript literals", () => {
     const vds = [
