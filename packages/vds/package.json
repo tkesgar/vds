@@ -1,6 +1,6 @@
 {
   "name": "@tkesgar/vds",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Compiler for Vue-based Dialogue Script (VDS)",
   "license": "MIT",
   "repository": {
