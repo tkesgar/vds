@@ -1,23 +1,11 @@
 <script setup lang="ts">
-import { computed, useSlots } from "vue";
+import { computed } from "vue";
 import { resolveImage } from "../runtime/images";
 
-const slots = useSlots();
-
-function collectText(nodes: unknown): string {
-  if (typeof nodes === "string" || typeof nodes === "number") return String(nodes);
-  if (Array.isArray(nodes)) return nodes.map(collectText).join("");
-  if (nodes && typeof nodes === "object" && "children" in nodes) {
-    return collectText((nodes as { children?: unknown }).children);
-  }
-  return "";
-}
-
-const name = computed(() => collectText(slots.default?.()).trim());
-const portrait = computed(() => {
-  if (!name.value) return undefined;
-  return resolveImage(`speaker-${name.value.toLowerCase()}`);
-});
+const props = defineProps<{ speaker?: string }>();
+const portrait = computed(() =>
+  props.speaker ? resolveImage(`speaker-${props.speaker}`) : undefined,
+);
 </script>
 
 <template>

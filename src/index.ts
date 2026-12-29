@@ -25,6 +25,8 @@ export interface VDSCompilerOptions {
   rootComponentName?: string;
   speakerComponentName?: string;
   speakerSlotName?: string;
+  /** Attribute on the speaker component receiving the speaker alias or slug. Defaults to `speaker`. */
+  speakerAttributeName?: string;
   transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
   transformBody?: (body: string, context: VDSCompilerContext) => string;
   /** Processes bodies of `<transform>/<name>` custom entries, keyed by transform prefix. */
@@ -59,7 +61,15 @@ const SEQUENCE_ITEM = /^\s*-(?:\s|$)/;
 const DEFAULT_ROOT_COMPONENT = "vds-message";
 const DEFAULT_SPEAKER_COMPONENT = "vds-speaker";
 const DEFAULT_SPEAKER_SLOT = "speaker";
+const DEFAULT_SPEAKER_ATTRIBUTE = "speaker";
 const DISCARD_TYPES = new Set(["ignore", "note", "comment"]);
+
+interface SpeakerDeclaration {
+  /** Display name rendered inside the speaker component. */
+  name: string;
+  /** Explicit alias; an empty string suppresses the generated attribute. */
+  alias?: string;
+}
 
 type CustomContent = { kind: "text" } | { kind: "data" } | { kind: "transform"; type: string };
 
@@ -116,9 +126,10 @@ function compileEntry(
   const source = lines.join("\n");
   const {
     frontmatter: own,
-    speaker,
+    speaker: speakerDeclaration,
     body,
   } = parseEntry(lines, index, opts.implicitFrontmatter !== false);
+  const speaker = speakerDeclaration?.name;
   const initialContext: VDSCompilerContext = {
     index,
     source,
@@ -174,31 +185,38 @@ function compileEntry(
     return { kind: "custom", name: parsedType.name!, modeKey, entry };
   }
 
+  const speakerAttributeName = opts.speakerAttributeName ?? DEFAULT_SPEAKER_ATTRIBUTE;
+  if (speaker !== undefined) {
+    assertAttributeName(index, "speakerAttributeName", speakerAttributeName);
+  }
+
+  const speakerAttributes: TemplateAttribute[] = [];
+  if (Object.hasOwn(merged, "speaker")) {
+    if (speaker === undefined) {
+      fail(index, '"speaker" frontmatter requires a speaker declaration');
+    }
+    const config = merged.speaker;
+    if (!isMapping(config)) fail(index, '"speaker" must be a mapping');
+    for (const [key, value] of Object.entries(config)) {
+      if (!key.startsWith(".")) {
+        fail(index, `"speaker" only accepts attribute keys, got "${key}"`);
+      }
+      const parsed = parseAttribute(index, key, value);
+      if (parsed.name === speakerAttributeName) {
+        fail(index, `"${key}" conflicts with speakerAttributeName "${speakerAttributeName}"`);
+      }
+      if (parsed.attribute) speakerAttributes.push(parsed.attribute);
+    }
+  }
+
   const metadata: Record<string, unknown> = {};
   const attributes: TemplateAttribute[] = [];
 
   for (const [key, value] of Object.entries(merged)) {
-    if (key === "type") continue;
-    if (key.startsWith(".:") || key.startsWith(".@")) {
-      const name = key.slice(2);
-      assertAttributeName(index, key, name);
-      if (key.startsWith(".:")) {
-        if (typeof value !== "string") fail(index, `"${key}" must be a string expression`);
-        attributes.push({ kind: "bind", name, expression: value });
-      } else {
-        const expression = resolveEventHandler(index, key, value);
-        if (expression !== undefined) attributes.push({ kind: "event", name, expression });
-      }
-    } else if (key.startsWith(".")) {
-      const name = key.slice(1);
-      assertAttributeName(index, key, name);
-      let expression: string;
-      try {
-        expression = serializeLiteral(value);
-      } catch {
-        fail(index, `"${key}" cannot be serialized as a JavaScript literal`);
-      }
-      attributes.push({ kind: "bind", name, expression });
+    if (key === "type" || key === "speaker") continue;
+    if (key.startsWith(".")) {
+      const parsed = parseAttribute(index, key, value);
+      if (parsed.attribute) attributes.push(parsed.attribute);
     } else {
       metadata[key] = value;
     }
@@ -221,6 +239,10 @@ function compileEntry(
     speakerSlotName: opts.speakerSlotName ?? DEFAULT_SPEAKER_SLOT,
     attributes,
     speaker: transformedSpeaker,
+    speakerAttributeName,
+    speakerIdentity:
+      speakerDeclaration === undefined ? undefined : resolveSpeakerIdentity(speakerDeclaration),
+    speakerAttributes,
     body: transformedBody,
   });
 
@@ -251,6 +273,37 @@ function parseType(value: unknown, index: number): ParsedType {
         ? { kind: "data" }
         : { kind: "transform", type: prefix };
   return { kind: "custom", content, name };
+}
+
+interface ParsedAttribute {
+  name: string;
+  attribute?: TemplateAttribute;
+}
+
+function parseAttribute(index: number, key: string, value: unknown): ParsedAttribute {
+  if (key.startsWith(".:") || key.startsWith(".@")) {
+    const name = key.slice(2);
+    assertAttributeName(index, key, name);
+    if (key.startsWith(".:")) {
+      if (typeof value !== "string") fail(index, `"${key}" must be a string expression`);
+      return { name, attribute: { kind: "bind", name, expression: value } };
+    }
+    const expression = resolveEventHandler(index, key, value);
+    return {
+      name,
+      attribute: expression === undefined ? undefined : { kind: "event", name, expression },
+    };
+  }
+
+  const name = key.slice(1);
+  assertAttributeName(index, key, name);
+  let expression: string;
+  try {
+    expression = serializeLiteral(value);
+  } catch {
+    fail(index, `"${key}" cannot be serialized as a JavaScript literal`);
+  }
+  return { name, attribute: { kind: "bind", name, expression } };
 }
 
 function parseCustomData(body: string, index: number): Record<string, unknown> {
@@ -308,32 +361,58 @@ function resolveId(
   return `${hash}-${context.index}`;
 }
 
-function parseEntry(
-  lines: string[],
-  index: number,
-  implicitFrontmatter: boolean,
-): Pick<VDSCompilerContext, "frontmatter" | "speaker" | "body"> {
+interface ParsedEntry {
+  frontmatter: Record<string, unknown>;
+  speaker?: SpeakerDeclaration;
+  body: string;
+}
+
+function parseEntry(lines: string[], index: number, implicitFrontmatter: boolean): ParsedEntry {
   const { frontmatterLines, bodyLines } = splitFrontmatter(lines, index, implicitFrontmatter);
   const frontmatter = parseFrontmatter(frontmatterLines, index);
 
   const remaining = trimLeadingBlankLines(bodyLines);
-  let speaker: string | undefined;
+  let speaker: SpeakerDeclaration | undefined;
   let bodyStart = 0;
 
   const first = remaining[0];
   if (first !== undefined) {
-    const line = first.trim();
-    if (line.length >= 2 && line.startsWith("[") && line.endsWith("]")) {
-      const name = line.slice(1, -1).trim();
-      if (name !== "") {
-        speaker = name;
-        bodyStart = 1;
-      }
-    }
+    speaker = parseSpeakerDeclaration(first);
+    if (speaker !== undefined) bodyStart = 1;
   }
 
   const body = trimLeadingBlankLines(remaining.slice(bodyStart)).join("\n");
   return { frontmatter, speaker, body };
+}
+
+function parseSpeakerDeclaration(line: string): SpeakerDeclaration | undefined {
+  const trimmed = line.trim();
+  if (trimmed.length < 2 || !trimmed.startsWith("[") || !trimmed.endsWith("]")) {
+    return undefined;
+  }
+
+  const inner = trimmed.slice(1, -1);
+  const colon = inner.indexOf(":");
+  if (colon === -1) {
+    const name = inner.trim();
+    return name === "" ? undefined : { name };
+  }
+
+  const alias = inner.slice(0, colon).trim();
+  const name = inner.slice(colon + 1).trim();
+  return name === "" ? undefined : { name, alias };
+}
+
+function resolveSpeakerIdentity(declaration: SpeakerDeclaration): string | undefined {
+  if (declaration.alias !== undefined) {
+    return declaration.alias === "" ? undefined : declaration.alias;
+  }
+  const match = /^\W*(\w+)/.exec(declaration.name);
+  return match ? match[1]!.toLowerCase() : undefined;
+}
+
+function isMapping(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function splitFrontmatter(
@@ -364,17 +443,20 @@ function isFence(line: string): boolean {
 /**
  * Detects frontmatter written without `---` fences at the top of an entry.
  * Only scans leading metadata and attribute lines, so plain prose (including
- * `Name: dialogue` lines) stays in the body unless an attribute key appears.
- * Returns undefined when the block contains no attribute key, letting the
- * normal parsing path treat the entry as fence-only or fence-free text.
+ * `Name: dialogue` lines) stays in the body unless an attribute key, `type`, or
+ * `speaker` mapping appears. Returns undefined when the block has no trigger,
+ * letting the normal parsing path treat the entry as fence-only or fence-free
+ * text.
  */
 function splitImplicitFrontmatter(
   lines: string[],
 ): { frontmatterLines: string[]; bodyLines: string[] } | undefined {
   let hasAttribute = false;
   let hasType = false;
+  let hasSpeaker = false;
   let lastKeyEmpty = false;
   let blockScalar = false;
+  let speakerMapping = false;
   let end = 0;
 
   for (let i = 0; i < lines.length; i += 1) {
@@ -403,6 +485,14 @@ function splitImplicitFrontmatter(
       continue;
     }
 
+    if (speakerMapping) {
+      if (/^\s/.test(line)) {
+        end = i + 1;
+        continue;
+      }
+      speakerMapping = false;
+    }
+
     const attribute = ATTRIBUTE_KEY.exec(line);
     if (attribute) {
       hasAttribute = true;
@@ -413,16 +503,17 @@ function splitImplicitFrontmatter(
       continue;
     }
 
-    if (!hasAttribute) {
-      const metadata = METADATA_KEY.exec(line);
-      if (metadata) {
-        if (metadata[1] === "type") hasType = true;
-        const value = yamlValue(line, metadata[0].length);
-        lastKeyEmpty = value === "" || value.startsWith("#");
-        blockScalar = isBlockScalarHeader(value);
-        end = i + 1;
-        continue;
-      }
+    const metadata = METADATA_KEY.exec(line);
+    if (metadata && (!hasAttribute || metadata[1] === "speaker")) {
+      const key = metadata[1]!;
+      if (key === "type") hasType = true;
+      if (key === "speaker") hasSpeaker = true;
+      const value = yamlValue(line, metadata[0].length);
+      lastKeyEmpty = value === "" || value.startsWith("#");
+      blockScalar = isBlockScalarHeader(value);
+      speakerMapping = key === "speaker" && lastKeyEmpty && !blockScalar;
+      end = i + 1;
+      continue;
     }
 
     if (lastKeyEmpty && SEQUENCE_ITEM.test(line)) {
@@ -433,7 +524,7 @@ function splitImplicitFrontmatter(
     break;
   }
 
-  if (!hasAttribute && !hasType) return undefined;
+  if (!hasAttribute && !hasType && !hasSpeaker) return undefined;
 
   // An explicit terminator right after the block is optional and consumed.
   let bodyStart = end;

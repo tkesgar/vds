@@ -2,6 +2,8 @@
 import { computed, Text, useSlots } from "vue-termui";
 import { collectText } from "./slotText";
 
+defineProps<{ speaker?: string }>();
+
 const slots = useSlots();
 const name = computed(() => collectText(slots.default?.()).trim());
 </script>

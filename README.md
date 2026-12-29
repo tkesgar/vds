@@ -11,9 +11,9 @@ VDS is a writing-first format for VN/RPG dialogue. It compiles authored entries 
 - Blank lines inside an entry are preserved in the body. Blank lines at the edges of an entry, and blank lines right after the frontmatter or speaker line, are removed.
 - An entry may have no body (for example, to show a full-screen CG). Its root component is still generated with any attributes and slots.
 - An entry with no frontmatter, speaker, or body is discarded entirely and does not consume an index. Entries with `type: ignore`, `type: note`, or `type: comment` are also discarded.
-- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter. With `implicitFrontmatter` enabled (default), frontmatter containing at least one attribute key or a `type` key may also be written without fences and ends at a blank line; see [Implicit frontmatter](#implicit-frontmatter).
-- After the frontmatter, if the first line begins with `[` and ends with `]`, it declares a speaker. The rest of the entry is the body. Entries without a speaker line are narration.
-- The compiler wraps the body in `<vds-message>` and generates a `#speaker` slot with `<vds-speaker>` when a speaker is present.
+- An entry may begin with YAML frontmatter, terminated by a line containing only `---`. An optional opening `---` line may precede the frontmatter. With `implicitFrontmatter` enabled (default), frontmatter containing at least one attribute key, a `type` key, or a `speaker` mapping may also be written without fences and ends at a blank line; see [Implicit frontmatter](#implicit-frontmatter).
+- After the frontmatter, if the first line begins with `[` and ends with `]`, it declares a speaker. `[Display Name]` derives a speaker attribute from the display name, `[alias: Display Name]` sets an explicit alias, and `[: Display Name]` omits the attribute. The rest of the entry is the body. Entries without a speaker line are narration.
+- The compiler wraps the body in `<vds-message>` and generates a `#speaker` slot with `<vds-speaker>` when a speaker is present. The speaker component receives the alias or generated slug in its `speaker` attribute (configurable with `speakerAttributeName`).
 - Native Vue interpolation, HTML, directives, and custom component tags are preserved.
 - The compiler never modifies body lines. It adds newlines and indentation around the speaker slot only, which Vue's default `condense` mode collapses to a single space before and after the body. Entries without a speaker stay on a single line.
 
@@ -65,7 +65,7 @@ Who are you?
       id: "8f9e16f1-0",
       content: `<vds-message>
   <template #speaker>
-    <vds-speaker>Sofia</vds-speaker>
+    <vds-speaker speaker="sofia">Sofia</vds-speaker>
   </template>
 Hello world!
 </vds-message>`,
@@ -74,7 +74,7 @@ Hello world!
       id: "8f9e16f1-1",
       content: `<vds-message>
   <template #speaker>
-    <vds-speaker>Lio</vds-speaker>
+    <vds-speaker speaker="lio">Lio</vds-speaker>
   </template>
 Who are you?
 </vds-message>`,
@@ -83,6 +83,47 @@ Who are you?
   customEntries: {},
 }
 ```
+
+### Speaker identity and attributes
+
+The speaker line accepts three forms:
+
+- `[Sofia Luger]` renders `Sofia Luger` and derives the speaker attribute `sofia`.
+- `[sofia: Unknown Passerby]` renders `Unknown Passerby` and uses the trimmed alias `sofia` verbatim.
+- `[: No Alias]` renders `No Alias` and omits the speaker attribute entirely.
+
+Generated slugs keep the leading word characters of the display name up to the first non-word character, lowercased: `Sofia Luger` becomes `sofia`, `Herbert-Lewis John` becomes `herbert`, `Void_NULL` becomes `void_null`, and `{{ player.name }}` becomes `player`. A display name with no word characters omits the attribute instead.
+
+Speaker attributes come from a `speaker` mapping in message frontmatter and use the same `.name`, `.:name`, and `.@name` forms as root attributes:
+
+```vds
+speaker:
+  .variant: happy
+  .:speed: "30"
+  .@enter: onSpeakerEnter()
+
+[sofia: Unknown Passerby]
+Hello world!
+```
+
+```js
+{
+  entries: [
+    {
+      id: "9703bbd0-0",
+      content: `<vds-message>
+  <template #speaker>
+    <vds-speaker speaker="sofia" :variant="'happy'" :speed="30" @enter="onSpeakerEnter()">Unknown Passerby</vds-speaker>
+  </template>
+Hello world!
+</vds-message>`,
+    },
+  ],
+  customEntries: {},
+}
+```
+
+The generated identity attribute comes first, followed by speaker attributes in source order. The mapping must use dot-prefixed attribute keys: plain keys are rejected, as is an attribute whose name matches `speakerAttributeName`. A `speaker` mapping without a speaker declaration is an error. For custom entries, `speaker` remains ordinary metadata.
 
 ### Frontmatter
 
@@ -119,7 +160,7 @@ Any other type creates a custom entry collected under `customEntries[typeName]` 
 | `data/mytype`             | Body parsed as YAML and returned as an object; body must be a mapping |
 | `<transform>/mytype`      | Body passed to the matching `transformCustom` handler                 |
 
-Custom entries do not parse speakers or Vue templates and do not run `transformSpeaker` or `transformBody`. Metadata and dot-prefixed keys are copied verbatim (except `type`); `content` is reserved and omitted from metadata. Types with the same grouping name must use the same content mode and, for custom transforms, the same transform prefix. IDs must be unique across all messages and custom entries, including explicit IDs and results from `generateId`, and a shared zero-based index is used across non-discarded entries.
+Custom entries do not render speaker slots or Vue templates and do not run `transformSpeaker` or `transformBody`. Metadata and dot-prefixed keys are copied verbatim (except `type`); `content` is reserved and omitted from metadata. Types with the same grouping name must use the same content mode and, for custom transforms, the same transform prefix. IDs must be unique across all messages and custom entries, including explicit IDs and results from `generateId`, and a shared zero-based index is used across non-discarded entries.
 
 ```vds
 type: foo/mytype
@@ -184,9 +225,10 @@ The compiler scans from the start of the entry while lines are:
 - YAML comments;
 - plain metadata keys (`name: value`) before the first attribute key;
 - attribute keys (`.name`, `.:name`, or `.@name`), their indented block-scalar values (`|` or `>`), and `- ` sequence items following an empty value;
-- a `type` metadata key.
+- a `type` metadata key;
+- a `speaker` key and its indented mapping lines; `speaker` is recognized even after attribute keys.
 
-A blank line ends the block and separates frontmatter from the body; blank lines inside a block-scalar value remain part of that value. The block counts as frontmatter only if it contains at least one attribute key or a `type` key, so narration such as `Alice: Hello` or a lone `id: intro` line stays in the body. Scanning also ends at the first line that is not part of the block, such as a speaker declaration or body text. A `---` line immediately after an implicit block is consumed as an optional terminator.
+A blank line ends the block and separates frontmatter from the body; blank lines inside a block-scalar value remain part of that value. The block counts as frontmatter only if it contains at least one attribute key, a `type` key, or a `speaker` key, so narration such as `Alice: Hello` or a lone `id: intro` line stays in the body. Scanning also ends at the first line that is not part of the block, such as a speaker declaration or body text. A `---` line immediately after an implicit block is consumed as an optional terminator.
 
 Plain metadata and attribute keys must be simple identifiers; quote keys or use an explicit fenced block for more complex YAML. Set `implicitFrontmatter: false` to restore fence-only parsing, or use `---` fences when a body line would otherwise look like frontmatter.
 
@@ -231,7 +273,7 @@ Hello, {{ player.name }}!
       id: "bc5bed3e-0",
       content: `<vds-message :variant="player.hasMetSofia ? 'happy' : 'curious'">
   <template #speaker>
-    <vds-speaker>Sofia</vds-speaker>
+    <vds-speaker speaker="sofia">Sofia</vds-speaker>
   </template>
 Hello, {{ player.name }}!
 </vds-message>`,
@@ -326,7 +368,7 @@ Who are you?
       id: "intro-001",
       content: `<vds-message :speed="30" :variant="'neutral'" :disabled="game.isPaused" @complete="dialogue.onMessageComplete">
   <template #speaker>
-    <vds-speaker>Sofia</vds-speaker>
+    <vds-speaker speaker="sofia">Sofia</vds-speaker>
   </template>
 Hello, {{ player.name }}!
 
@@ -337,7 +379,7 @@ I've been waiting for you.
       id: "intro-002",
       content: `<vds-message :speed="60" @complete="quests.complete('intro')">
   <template #speaker>
-    <vds-speaker>Lio</vds-speaker>
+    <vds-speaker speaker="lio">Lio</vds-speaker>
   </template>
 Who are you?
 </vds-message>`,
@@ -373,7 +415,7 @@ Output:
       id: "d5695140-0",
       content: `<vds-message>
   <template #speaker>
-    <vds-speaker>Sofia</vds-speaker>
+    <vds-speaker speaker="sofia">Sofia</vds-speaker>
   </template>
 Hello world!
 </vds-message>`,
@@ -404,6 +446,7 @@ export interface VDSCompilerOptions {
   rootComponentName?: string;
   speakerComponentName?: string;
   speakerSlotName?: string;
+  speakerAttributeName?: string;
 
   transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
 
@@ -445,24 +488,26 @@ Options:
   - If the entry already has an `id`, it is used instead and `generateId` is not called
 - `frontmatter`: provides default frontmatter attributes, either as an object or as a function receiving the context (default: empty object)
   - Defaults are merged shallowly with each entry's frontmatter, and the entry's keys win
-- `implicitFrontmatter`: recognize fence-less frontmatter blocks at the start of entries when they contain at least one attribute key or a `type` key (default: `true`); set to `false` to only recognize frontmatter delimited or terminated by `---`
+- `implicitFrontmatter`: recognize fence-less frontmatter blocks at the start of entries when they contain at least one attribute key, a `type` key, or a `speaker` key (default: `true`); set to `false` to only recognize frontmatter delimited or terminated by `---`
 - `rootComponentName`: root component used to wrap each entry (default: `vds-message`)
 - `speakerComponentName`: component used to render the speaker (default: `vds-speaker`)
 - `speakerSlotName`: named slot containing the speaker (default: `speaker`)
-- `transformSpeaker`: optional transform function for the dialogue speaker before template generation; returning a falsy value omits the speaker slot
+- `speakerAttributeName`: attribute on the speaker component that receives the alias or generated slug (default: `speaker`)
+- `transformSpeaker`: optional transform function for the dialogue speaker before template generation; it receives the display name, its result is rendered as the speaker text, and returning a falsy value omits the speaker slot. The speaker attribute is derived from the original declaration, so an explicit alias or generated slug remains stable.
 - `transformBody`: optional transform function for the dialogue body before template generation
 - `transformCustom`: map of custom transform prefixes to handlers processing `<transform>/<name>` entry bodies; each handler receives `(body, context)` and returns the entry's `content` value. Unknown prefixes fail at compile time.
 
 ### Behavior
 
 - `type` defaults to `message` and is not copied into entry metadata. `ignore`, `note`, and `comment` discard the entry without consuming an index; other types produce custom entries.
-- For message entries, metadata keys (without a leading dot) are copied to the entry object. All other keys become attributes of the root component, in source order. The text after the `.`, `.:`, or `.@` prefix is the attribute name.
-- For custom entries, metadata and dot-prefixed keys are copied verbatim (except `type`), no speaker or template is rendered, and `content` depends on the type prefix (`text`, `data`, or a custom transformer).
+- For message entries, metadata keys (without a leading dot) are copied to the entry object. All other keys become attributes of the root component, in source order. The text after the `.`, `.:`, or `.@` prefix is the attribute name. The reserved `speaker` key is consumed as speaker component attributes instead of entry metadata.
+- For custom entries, metadata and dot-prefixed keys are copied verbatim (except `type`), no speaker or template is rendered, and `content` depends on the type prefix (`text`, `data`, or a custom transformer). A `speaker` key remains ordinary metadata on custom entries.
+- Speaker declarations support `[Display Name]`, `[alias: Display Name]`, and `[: Display Name]`. Aliases are trimmed and used verbatim; otherwise the attribute is the lowercased leading word characters of the display name, or omitted when none exist or the alias is explicitly empty. The speaker component's generated attribute comes before any speaker attributes from `speaker` frontmatter. That frontmatter must be a mapping of dot-prefixed attribute keys, cannot use the configured `speakerAttributeName`, and requires a speaker declaration.
 - Literal values are serialized to JavaScript literals and bound as `:name="value"`. Dynamic values must be strings. Event values must be strings or arrays of strings, joined with `; `; an empty array omits the attribute.
-- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs, entry indentation, and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `type` is the resolved type, `speaker` and `body` are the parsed speaker and body, and `index` is the zero-based position across non-discarded entries.
+- `context` describes the parsed entry before transforms: `source` is the entry's own text (with leading tabs, entry indentation, and surrounding blank lines removed), `frontmatter` is the entry's own parsed frontmatter (not merged with defaults), `type` is the resolved type, `speaker` is the parsed display name and `body` is the parsed body, and `index` is the zero-based position across non-discarded entries.
 - Empty entries (for example between consecutive `===` lines) are skipped and do not consume an index. Entries with `type: ignore`, `type: note`, or `type: comment` are discarded without consuming an index and without reserving an ID.
 - IDs must be unique across all messages and custom entries; duplicate explicit or generated IDs are rejected.
-- Invalid input throws an `Error` whose message starts with `VDS: entry <index>:`: invalid YAML, frontmatter that is not a mapping, an opening `---` without a closing `---`, non-string dynamic values, event values that are neither strings nor arrays of strings, invalid attribute names, invalid or conflicting types, non-object `data` content, missing `transformCustom`, duplicate IDs, a non-string `id`, a metadata key named `content`, and literal values other than primitives, arrays, and plain objects.
+- Invalid input throws an `Error` whose message starts with `VDS: entry <index>:`: invalid YAML, frontmatter that is not a mapping, an opening `---` without a closing `---`, non-string dynamic values, event values that are neither strings nor arrays of strings, invalid or conflicting speaker frontmatter, invalid attribute names, invalid or conflicting types, non-object `data` content, missing `transformCustom`, duplicate IDs, a non-string `id`, a metadata key named `content`, and literal values other than primitives, arrays, and plain objects.
 - Directives such as `v-if` cannot be set on the root component through frontmatter keys; use body markup instead.
 
 Complete example:
@@ -512,7 +557,7 @@ Output:
       chapter: "introduction",
       content: `<dialogue-message :speed="60" @complete="dialogue.next">
   <template #speaker>
-    <dialogue-character>Sofia</dialogue-character>
+    <dialogue-character speaker="sofia">Sofia</dialogue-character>
   </template>
 Hello, {{ player.name }}!
 

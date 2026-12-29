@@ -66,7 +66,7 @@
       - $sprites.show('ganska', 'left', 'happy')
       - $sprites.animate('ganska', 'pop')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Morfo, darling. I've packed your lunch, washed your cloak, and prepared a warm bath.
 ===
     .@enter:
@@ -88,7 +88,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'happy')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Or we could simply grow old together, surrounded by children and grandchildren.
 ===
     .@enter:
@@ -102,7 +102,7 @@
       - $sprites.setVariant('ganska', 'angry')
       - $sprites.animate('ganska', 'shake')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Reckless!
 ===
     .@enter:
@@ -114,7 +114,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'happy')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     So, darling, will you come home with me?
 ===
     .@enter: $sprites.setVariant('finna', 'smug')
@@ -156,7 +156,7 @@
       - $sprites.show('ganska', 'left', 'happy')
       - $sprites.show('morfo', 'right', 'happy')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Welcome home, darling.
 ===
     Years later, Morfo finds himself surrounded by laughter, warm meals, and an astonishing number of children.
@@ -168,7 +168,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'smug')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Oh, darling. Wait until the children wake up.
 ===
     From upstairs comes an enormous crash.
@@ -248,7 +248,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'curious')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Yes, darling?
 ===
     .@enter: $sprites.setVariant('finna', 'curious')
@@ -267,7 +267,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'smug')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     My, my. How ambitious.
 ===
     .@enter: $sprites.setVariant('finna', 'happy')
@@ -282,7 +282,7 @@
     [Morfo]
     So... you're not angry?
 ===
-    [Ganska]
+    [Ganska Olofsdotter]
     Of course not, darling.
 ===
     [Finna]
@@ -290,7 +290,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'happy')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     I'll handle the household.
 ===
     .@enter: $sprites.setVariant('finna', 'happy')
@@ -305,7 +305,7 @@
 ===
     .@enter: $sprites.setVariant('ganska', 'smug')
 
-    [Ganska]
+    [Ganska Olofsdotter]
     Naturally, you'll help raise the children.
 ===
     .@enter: $sprites.setVariant('finna', 'smug')
@@ -323,7 +323,7 @@
 ===
     .@enter: $sprites.focusAll()
 
-    [Ganska & Finna]
+    [: Ganska & Finna]
     NO!
 ===
     label: ending-both-final

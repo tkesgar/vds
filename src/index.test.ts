@@ -41,7 +41,7 @@ describe("README examples", () => {
         content: [
           "<vds-message>",
           "  <template #speaker>",
-          "    <vds-speaker>Sofia</vds-speaker>",
+          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
           "  </template>",
           "Hello world!",
           "</vds-message>",
@@ -57,7 +57,7 @@ describe("README examples", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "Hello world!",
         "</vds-message>",
@@ -65,7 +65,7 @@ describe("README examples", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Lio</vds-speaker>",
+        '    <vds-speaker speaker="lio">Lio</vds-speaker>',
         "  </template>",
         "Who are you?",
         "</vds-message>",
@@ -100,7 +100,7 @@ describe("README examples", () => {
         content: [
           `<vds-message :variant="player.hasMetSofia ? 'happy' : 'curious'">`,
           "  <template #speaker>",
-          "    <vds-speaker>Sofia</vds-speaker>",
+          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
           "  </template>",
           "Hello, {{ player.name }}!",
           "</vds-message>",
@@ -137,7 +137,7 @@ describe("README examples", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         body,
         "</vds-message>",
@@ -172,7 +172,7 @@ describe("README examples", () => {
         content: [
           `<vds-message :speed="30" :variant="'neutral'" :disabled="game.isPaused" @complete="dialogue.onMessageComplete">`,
           "  <template #speaker>",
-          "    <vds-speaker>Sofia</vds-speaker>",
+          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
           "  </template>",
           "Hello, {{ player.name }}!",
           "",
@@ -185,7 +185,7 @@ describe("README examples", () => {
         content: [
           `<vds-message :speed="60" @complete="quests.complete('intro')">`,
           "  <template #speaker>",
-          "    <vds-speaker>Lio</vds-speaker>",
+          '    <vds-speaker speaker="lio">Lio</vds-speaker>',
           "  </template>",
           "Who are you?",
           "</vds-message>",
@@ -226,7 +226,7 @@ describe("README examples", () => {
         content: [
           '<dialogue-message :speed="60" @complete="dialogue.next">',
           "  <template #speaker>",
-          "    <dialogue-character>Sofia</dialogue-character>",
+          '    <dialogue-character speaker="sofia">Sofia</dialogue-character>',
           "  </template>",
           "Hello, {{ player.name }}!",
           "",
@@ -258,7 +258,7 @@ describe("source scanning", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "Hello",
         "</vds-message>",
@@ -348,7 +348,7 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "Hi",
         "</vds-message>",
@@ -367,7 +367,7 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "</vds-message>",
       ].join("\n"),
@@ -376,7 +376,7 @@ describe("speaker declaration", () => {
 
   it("preserves Vue interpolation in the speaker", () => {
     expect(contents("[{{ player.name }}]\nHi")[0]).toContain(
-      "<vds-speaker>{{ player.name }}</vds-speaker>",
+      '<vds-speaker speaker="player">{{ player.name }}</vds-speaker>',
     );
   });
 
@@ -385,12 +385,109 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "Hi",
         "</vds-message>",
       ].join("\n"),
     ]);
+  });
+
+  it("slugifies display names using the leading word characters", () => {
+    expect(contents("[Sofia Luger]\nHi")[0]).toContain(
+      '<vds-speaker speaker="sofia">Sofia Luger</vds-speaker>',
+    );
+    expect(contents("[Herbert-Lewis John]\nHi")[0]).toContain(
+      '<vds-speaker speaker="herbert">Herbert-Lewis John</vds-speaker>',
+    );
+    expect(contents("[Void_NULL]\nHi")[0]).toContain(
+      '<vds-speaker speaker="void_null">Void_NULL</vds-speaker>',
+    );
+    expect(contents("[***]\nHi")[0]).toContain("<vds-speaker>***</vds-speaker>");
+  });
+
+  it("uses explicit aliases verbatim after trimming", () => {
+    expect(contents("[sofia: Unknown Passerby]\nHi")[0]).toContain(
+      '<vds-speaker speaker="sofia">Unknown Passerby</vds-speaker>',
+    );
+    expect(contents("[ Sofia : Unknown Passerby ]\nHi")[0]).toContain(
+      '<vds-speaker speaker="Sofia">Unknown Passerby</vds-speaker>',
+    );
+    expect(contents('[a&"b: Quoted]\nHi')[0]).toContain(
+      '<vds-speaker speaker="a&amp;&quot;b">Quoted</vds-speaker>',
+    );
+  });
+
+  it("omits the speaker attribute for explicit empty aliases", () => {
+    expect(contents("[: No Alias]\nHi")[0]).toContain("<vds-speaker>No Alias</vds-speaker>");
+    expect(contents("[: No Alias]\nHi")[0]).not.toContain("speaker=");
+  });
+
+  it("treats speaker lines with an empty display name as body text", () => {
+    expect(contents("[: ]\nHi")).toEqual(["<vds-message>[: ]\nHi</vds-message>"]);
+    expect(contents("[Sofia: ]\nHi")).toEqual(["<vds-message>[Sofia: ]\nHi</vds-message>"]);
+  });
+
+  it("passes speaker frontmatter attributes to the speaker component", () => {
+    const vds = [
+      "speaker:",
+      "  .variant: happy",
+      '  .:speed: "30"',
+      "  .@enter: onSpeakerEnter('sofia')",
+      "",
+      "[sofia: Unknown Passerby]",
+      "Hello world!",
+    ].join("\n");
+
+    expect(contents(vds)).toEqual([
+      [
+        "<vds-message>",
+        "  <template #speaker>",
+        `    <vds-speaker speaker="sofia" :variant="'happy'" :speed="30" @enter="onSpeakerEnter('sofia')">Unknown Passerby</vds-speaker>`,
+        "  </template>",
+        "Hello world!",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("recognizes speaker frontmatter after root attributes without fences", () => {
+    const vds = [".speed: 30", "speaker:", "  .variant: happy", "", "[Sofia]", "Hi"].join("\n");
+
+    expect(contents(vds)).toEqual([
+      [
+        `<vds-message :speed="30">`,
+        "  <template #speaker>",
+        `    <vds-speaker speaker="sofia" :variant="'happy'">Sofia</vds-speaker>`,
+        "  </template>",
+        "Hi",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("rejects invalid speaker frontmatter", () => {
+    expect(() => compile("speaker:\n  .variant: happy\n\nHi")).toThrow(
+      'VDS: entry 0: "speaker" frontmatter requires a speaker declaration',
+    );
+    expect(() => compile("speaker: happy\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: "speaker" must be a mapping',
+    );
+    expect(() => compile("speaker: []\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: "speaker" must be a mapping',
+    );
+    expect(() => compile("speaker:\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: "speaker" must be a mapping',
+    );
+    expect(() => compile("speaker:\n  variant: happy\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: "speaker" only accepts attribute keys, got "variant"',
+    );
+    expect(() => compile("speaker:\n  .speaker: x\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: ".speaker" conflicts with speakerAttributeName "speaker"',
+    );
+    expect(() => compile("speaker:\n  .:speed: [a]\n\n[Sofia]\nHi")).toThrow(
+      'VDS: entry 0: ".:speed" must be a string expression',
+    );
   });
 });
 
@@ -521,7 +618,7 @@ describe("implicit frontmatter", () => {
       [
         '<vds-message :speed="30">',
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "Hello",
         "</vds-message>",
@@ -677,6 +774,20 @@ describe("custom entries", () => {
         notes: [{ id: expect.stringMatching(DEFAULT_ID), content: "Note body" }, { id: "empty" }],
       },
     });
+  });
+
+  it("keeps speaker as ordinary metadata on custom entries", () => {
+    const output = compile(
+      ["type: mytype", "speaker:", "  .variant: happy", "", "Custom body"].join("\n"),
+    );
+
+    expect(output.customEntries.mytype).toEqual([
+      {
+        id: expect.stringMatching(DEFAULT_ID),
+        speaker: { ".variant": "happy" },
+        content: "Custom body",
+      },
+    ]);
   });
 
   it("parses data custom entries as YAML objects", () => {
@@ -1068,7 +1179,7 @@ describe("options", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia#0</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia#0</vds-speaker>',
         "  </template>",
         "Hi",
         "</vds-message>",
@@ -1082,6 +1193,26 @@ describe("options", () => {
     expect(contents("[Sofia]\nHi", { transformSpeaker: () => "" })).toEqual([
       "<vds-message>Hi</vds-message>",
     ]);
+    expect(contents("[Sofia Luger]\nHi", { transformSpeaker: () => "Ms. Sofia" })[0]).toContain(
+      '<vds-speaker speaker="sofia">Ms. Sofia</vds-speaker>',
+    );
+    expect(
+      contents("[Sofia: Ms. Sofia]\nHi", { transformSpeaker: () => "Ms. Sofia" })[0],
+    ).toContain('<vds-speaker speaker="Sofia">Ms. Sofia</vds-speaker>');
+  });
+
+  it("supports a custom speaker attribute name", () => {
+    expect(
+      contents(`[Sofia]\nHi`, {
+        speakerAttributeName: "character",
+      })[0],
+    ).toContain('<vds-speaker character="sofia">Sofia</vds-speaker>');
+
+    expect(() =>
+      compile("[Sofia]\nHi", {
+        speakerAttributeName: "bad name",
+      }),
+    ).toThrow('VDS: entry 0: "speakerAttributeName" does not have a valid attribute name');
   });
 
   it("does not call transformSpeaker without a speaker", () => {
@@ -1096,7 +1227,7 @@ describe("options", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        "    <vds-speaker>Sofia</vds-speaker>",
+        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
         "  </template>",
         "HI",
         "</vds-message>",
@@ -1119,7 +1250,7 @@ describe("options", () => {
       [
         "<dialogue-message>",
         "  <template #character>",
-        "    <dialogue-character>Sofia</dialogue-character>",
+        '    <dialogue-character speaker="sofia">Sofia</dialogue-character>',
         "  </template>",
         "Hi",
         "</dialogue-message>",

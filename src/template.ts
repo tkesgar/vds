@@ -10,6 +10,9 @@ export interface TemplateEntry {
   speakerSlotName: string;
   attributes: TemplateAttribute[];
   speaker?: string;
+  speakerAttributeName?: string;
+  speakerIdentity?: string;
+  speakerAttributes?: TemplateAttribute[];
   body: string;
 }
 
@@ -75,26 +78,55 @@ export function renderEntry({
   speakerSlotName,
   attributes,
   speaker,
+  speakerAttributeName = "speaker",
+  speakerIdentity,
+  speakerAttributes = [],
   body,
 }: TemplateEntry): string {
-  const renderedAttributes = attributes.map(
-    (attribute) =>
-      `${attribute.kind === "bind" ? ":" : "@"}${attribute.name}="${escapeAttributeValue(attribute.expression)}"`,
-  );
-  const open =
-    renderedAttributes.length > 0
-      ? `<${rootComponentName} ${renderedAttributes.join(" ")}>`
-      : `<${rootComponentName}>`;
+  const open = renderOpenTag(rootComponentName, attributes);
 
   if (!speaker) {
     return `${open}${body}</${rootComponentName}>`;
   }
 
+  const speakerOpen = renderSpeakerOpenTag(
+    speakerComponentName,
+    speakerAttributeName,
+    speakerIdentity,
+    speakerAttributes,
+  );
   const slot = [
     `  <template #${speakerSlotName}>`,
-    `    <${speakerComponentName}>${speaker}</${speakerComponentName}>`,
+    `    ${speakerOpen}${speaker}</${speakerComponentName}>`,
     `  </template>`,
   ].join("\n");
   const bodyPart = body === "" ? "" : `${body}\n`;
   return `${open}\n${slot}\n${bodyPart}</${rootComponentName}>`;
+}
+
+function renderOpenTag(componentName: string, attributes: TemplateAttribute[]): string {
+  const renderedAttributes = attributes.map(renderAttribute);
+  return renderedAttributes.length > 0
+    ? `<${componentName} ${renderedAttributes.join(" ")}>`
+    : `<${componentName}>`;
+}
+
+function renderSpeakerOpenTag(
+  componentName: string,
+  attributeName: string,
+  identity: string | undefined,
+  attributes: TemplateAttribute[],
+): string {
+  const renderedAttributes: string[] = [];
+  if (identity) {
+    renderedAttributes.push(`${attributeName}="${escapeAttributeValue(identity)}"`);
+  }
+  renderedAttributes.push(...attributes.map(renderAttribute));
+  return renderedAttributes.length > 0
+    ? `<${componentName} ${renderedAttributes.join(" ")}>`
+    : `<${componentName}>`;
+}
+
+function renderAttribute(attribute: TemplateAttribute): string {
+  return `${attribute.kind === "bind" ? ":" : "@"}${attribute.name}="${escapeAttributeValue(attribute.expression)}"`;
 }
