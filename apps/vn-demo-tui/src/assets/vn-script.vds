@@ -157,10 +157,11 @@
 	AND THEY'RE ALL JEALOUS!
 ===
 	label: ending-finna-final
-	.@enter: $state.setValue('endings.finna', true)
-	.@leave:
+	.@enter:
 	  - $scene.setBackground('cg-ending-finna')
 	  - $sprites.clear()
+	  - $state.setValue('endings.finna', true)
+	.@leave:
 	  - $dialogue.end()
 
 === ENDING: BOTH
@@ -259,8 +260,9 @@
 	NO!
 ===
 	label: ending-both-final
+	.@enter:
+	  - $scene.setBackground('cg-ending-both')
+	  - $sprites.clear()
 	.@leave:
-		- $scene.setBackground('cg-ending-both')
-		- $sprites.clear()
 		- $dialogue.end()
 ===
