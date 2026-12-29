@@ -119,6 +119,22 @@ body {
   text-shadow: 0 0 1.2cqw rgb(255 209 102 / 35%);
 }
 
+.vds-speaker__portrait {
+  position: absolute;
+  left: 4.5cqw;
+  bottom: 0;
+  width: 23cqw;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0.6cqw 1cqw rgb(0 0 0 / 45%));
+}
+
+.vds-message:has(.vds-speaker__portrait) .vds-message__speaker,
+.vds-message:has(.vds-speaker__portrait) .vds-message__body {
+  padding-left: 25cqw;
+}
+
 .vds-choices {
   display: flex;
   flex-direction: column;
