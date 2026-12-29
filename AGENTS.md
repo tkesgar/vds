@@ -1,0 +1,36 @@
+# Repository Guide
+
+Bun workspace monorepo for Vue-based Dialogue Script (VDS):
+
+- `packages/vds`: `@tkesgar/vds` compiler, Vite plugin, tests, and specification (`packages/vds/README.md`).
+- `apps/demo`: minimal Vite + Vue demo using `compile()` on a `?raw` `.vds` import.
+- `apps/vn-demo`: visual novel demo using the `vds()` Vite plugin.
+- `apps/vn-demo-tui`: the same VN script rendered as a keyboard-driven terminal UI with vue-termui.
+
+## Commands
+
+- Install: `bun install`
+- Compiler build: `bun run build` (the root script builds only `packages/vds/dist`; apps have their own `bun run build`)
+- Compiler tests: `bun run test`
+- Single test file/test: `cd packages/vds && bun run test -- src/index.test.ts -t "frontmatter"`
+- Typecheck: `cd packages/vds && bun run check`, or `bun run check` in any app
+- Lint/format: `bun run lint`, `bun run format`, `bun run format:check`
+- Dev servers: `bun run dev`, `bun run dev:vn`, `bun run dev:vn-tui`
+
+## Compiler notes
+
+- Entrypoints: `packages/vds/src/index.ts` (`compile`, parser, options), `src/vite.ts` (`vds()` plugin), `src/template.ts` (template/attribute rendering), `src/hash.ts` (default IDs). Tests are `src/*.test.ts` (Vitest).
+- `packages/vds/README.md` is the VDS specification/API reference; update it with syntax or option changes.
+- Frontmatter supports fenced (`---`) blocks and implicit fence-less blocks (`implicitFrontmatter`, default `true`). Implicit blocks require at least one attribute key (`.name`, `.:name`, or `.@name`) and end at a blank line or non-frontmatter line. Blank lines inside `|`/`>` block scalars stay in the value. Keep `Name: prose` lines in the body.
+- `.vds` files use leading tab indentation (stripped by the compiler); `.editorconfig` sets `tab_width = 4` for `*.vds`.
+- Apps import the compiler/plugin from `packages/vds/src` for dev hot reload, but app type declarations import `@tkesgar/vds` from `dist`. Run `bun run build` after changing exported compiler types.
+
+## Demos and TUI gotchas
+
+- `apps/vn-demo` and `apps/vn-demo-tui` intentionally contain identical copies of `src/assets/vn-script.vds`; update both when changing the script.
+- Compiled VDS templates reference global components (`vds-message`, `vds-speaker`, `vds-choices`, `vds-choice`) and runtime helpers (`$scene`, `$sprites`, `$dialogue`, `$state`). Keep those registered in each app's `main.ts`.
+- Web demos need Vue's runtime template compiler (`vue` aliased to `vue/dist/vue.esm-bundler.js`).
+- vue-termui re-exports `@vue/runtime-core`: import Vue APIs (`ref`, `computed`, lifecycle hooks, `nextTick`, etc.) from `vue-termui`, never directly from `vue`.
+- In vue-termui, raw text inside `<Box>` is invisible and `<Text>` cannot nest. `VdsMessage`/`slotText.ts` classify text vs component bodies; speaker and choice text are flattened to strings before rendering in `<Text>`.
+- `apps/vn-demo-tui/src/compiler.ts` registers a runtime template compiler for VDS template strings. The TUI has keyboard-only controls and in-memory endings; sprite/background names are validated against the hard-coded catalog in `src/runtime/catalog.ts` (update it when adding script assets).
+- `dev:vn-tui` requires Node.js >= 26.3 with `--experimental-ffi`; app scripts already pass the needed flags. vue-termui dev HMR only hot-applies `.vue` edits, so restart after `.vds`/`.ts` changes.
