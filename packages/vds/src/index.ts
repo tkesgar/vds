@@ -1,0 +1,273 @@
+import { parseDocument } from "yaml";
+import { hashSource } from "./hash";
+import { renderEntry, serializeLiteral, type TemplateAttribute } from "./template";
+
+export interface VDSCompilerContext {
+  /** Zero-based position of the entry in the output array. */
+  index: number;
+  /** The entry's own source, with leading tabs and surrounding blank lines removed. */
+  source: string;
+  /** The entry's own parsed frontmatter, including attribute keys. */
+  frontmatter: Record<string, unknown>;
+  speaker?: string;
+  body: string;
+}
+
+export interface VDSCompilerOptions {
+  generateId?: (context: VDSCompilerContext) => string;
+  frontmatter?:
+    | Record<string, unknown>
+    | ((context: VDSCompilerContext) => Record<string, unknown>);
+  rootComponentName?: string;
+  speakerComponentName?: string;
+  speakerSlotName?: string;
+  transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
+  transformBody?: (body: string, context: VDSCompilerContext) => string;
+}
+
+export interface VDSCompilerEntry {
+  id: string;
+  content: string;
+  [key: string]: unknown;
+}
+
+export type VDSCompilerOutput = VDSCompilerEntry[];
+
+const SEPARATOR = "===";
+const FRONTMATTER_FENCE = "---";
+const BLANK = /^\s*$/;
+const ATTRIBUTE_NAME = /^[^\s"'<>/=]+$/;
+
+const DEFAULT_ROOT_COMPONENT = "vds-message";
+const DEFAULT_SPEAKER_COMPONENT = "vds-speaker";
+const DEFAULT_SPEAKER_SLOT = "speaker";
+
+export function compile(vds: string, opts: VDSCompilerOptions = {}): VDSCompilerOutput {
+  const source = normalizeSource(vds);
+  const hash = hashSource(source.trim());
+  const output: VDSCompilerOutput = [];
+
+  for (const lines of splitEntries(source)) {
+    output.push(compileEntry(lines, output.length, hash, opts));
+  }
+
+  return output;
+}
+
+function compileEntry(
+  lines: string[],
+  index: number,
+  hash: string,
+  opts: VDSCompilerOptions,
+): VDSCompilerEntry {
+  const source = lines.join("\n");
+  const { frontmatter: own, speaker, body } = parseEntry(lines, index);
+  const context: VDSCompilerContext = { index, source, frontmatter: own, speaker, body };
+
+  const defaults =
+    typeof opts.frontmatter === "function" ? opts.frontmatter(context) : (opts.frontmatter ?? {});
+  const merged = { ...defaults, ...own };
+
+  const metadata: Record<string, unknown> = {};
+  const attributes: TemplateAttribute[] = [];
+
+  for (const [key, value] of Object.entries(merged)) {
+    if (key.startsWith(".:") || key.startsWith(".@")) {
+      const name = key.slice(2);
+      assertAttributeName(index, key, name);
+      if (key.startsWith(".:")) {
+        if (typeof value !== "string") fail(index, `"${key}" must be a string expression`);
+        attributes.push({ kind: "bind", name, expression: value });
+      } else {
+        const expression = resolveEventHandler(index, key, value);
+        if (expression !== undefined) attributes.push({ kind: "event", name, expression });
+      }
+    } else if (key.startsWith(".")) {
+      const name = key.slice(1);
+      assertAttributeName(index, key, name);
+      let expression: string;
+      try {
+        expression = serializeLiteral(value);
+      } catch {
+        fail(index, `"${key}" cannot be serialized as a JavaScript literal`);
+      }
+      attributes.push({ kind: "bind", name, expression });
+    } else {
+      metadata[key] = value;
+    }
+  }
+
+  if ("content" in metadata) fail(index, 'metadata key "content" is reserved');
+
+  const id = resolveId(metadata, context, hash, opts);
+
+  const transformedSpeaker =
+    speaker === undefined
+      ? undefined
+      : opts.transformSpeaker
+        ? opts.transformSpeaker(speaker, context)
+        : speaker;
+  const transformedBody = opts.transformBody ? opts.transformBody(body, context) : body;
+  const content = renderEntry({
+    rootComponentName: opts.rootComponentName ?? DEFAULT_ROOT_COMPONENT,
+    speakerComponentName: opts.speakerComponentName ?? DEFAULT_SPEAKER_COMPONENT,
+    speakerSlotName: opts.speakerSlotName ?? DEFAULT_SPEAKER_SLOT,
+    attributes,
+    speaker: transformedSpeaker,
+    body: transformedBody,
+  });
+
+  return { id, ...metadata, content };
+}
+
+/**
+ * Returns the handler expression for an event key, or `undefined` when the
+ * key omits the attribute (an empty handler array). Arrays are joined with
+ * `; ` so each statement runs in order.
+ */
+function resolveEventHandler(index: number, key: string, value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return undefined;
+    if (!value.every((item) => typeof item === "string")) {
+      fail(index, `"${key}" must be a string expression or an array of string expressions`);
+    }
+    return (value as string[]).join("; ");
+  }
+  fail(index, `"${key}" must be a string expression or an array of string expressions`);
+}
+
+function resolveId(
+  metadata: Record<string, unknown>,
+  context: VDSCompilerContext,
+  hash: string,
+  opts: VDSCompilerOptions,
+): string {
+  if ("id" in metadata) {
+    if (typeof metadata.id !== "string") fail(context.index, '"id" must be a string');
+    return metadata.id;
+  }
+  if (opts.generateId) {
+    const id = opts.generateId(context);
+    if (typeof id !== "string") fail(context.index, '"generateId" must return a string');
+    return id;
+  }
+  return `${hash}-${context.index}`;
+}
+
+function parseEntry(
+  lines: string[],
+  index: number,
+): Pick<VDSCompilerContext, "frontmatter" | "speaker" | "body"> {
+  const { frontmatterLines, bodyLines } = splitFrontmatter(lines, index);
+  const frontmatter = parseFrontmatter(frontmatterLines, index);
+
+  const remaining = trimLeadingBlankLines(bodyLines);
+  let speaker: string | undefined;
+  let bodyStart = 0;
+
+  const first = remaining[0];
+  if (first !== undefined) {
+    const line = first.trim();
+    if (line.length >= 2 && line.startsWith("[") && line.endsWith("]")) {
+      const name = line.slice(1, -1).trim();
+      if (name !== "") {
+        speaker = name;
+        bodyStart = 1;
+      }
+    }
+  }
+
+  const body = trimLeadingBlankLines(remaining.slice(bodyStart)).join("\n");
+  return { frontmatter, speaker, body };
+}
+
+function splitFrontmatter(
+  lines: string[],
+  index: number,
+): { frontmatterLines: string[]; bodyLines: string[] } {
+  const isFence = (line: string) => line.trim() === FRONTMATTER_FENCE;
+
+  if (lines.length > 0 && isFence(lines[0]!)) {
+    const close = findFence(lines, 1, isFence);
+    if (close === -1) fail(index, 'opening "---" has no closing "---"');
+    return { frontmatterLines: lines.slice(1, close), bodyLines: lines.slice(close + 1) };
+  }
+
+  const close = findFence(lines, 0, isFence);
+  if (close === -1) return { frontmatterLines: [], bodyLines: lines };
+  return { frontmatterLines: lines.slice(0, close), bodyLines: lines.slice(close + 1) };
+}
+
+function findFence(lines: string[], from: number, matches: (line: string) => boolean): number {
+  for (let i = from; i < lines.length; i += 1) {
+    if (matches(lines[i]!)) return i;
+  }
+  return -1;
+}
+
+function parseFrontmatter(lines: string[], index: number): Record<string, unknown> {
+  if (lines.length === 0) return {};
+
+  const doc = parseDocument(lines.join("\n"));
+  if (doc.errors.length > 0) fail(index, `invalid frontmatter: ${doc.errors[0]!.message}`);
+  if (doc.contents === null) return {};
+
+  const value: unknown = doc.toJS();
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    fail(index, "frontmatter must be a YAML mapping");
+  }
+  return value as Record<string, unknown>;
+}
+
+function splitEntries(source: string): string[][] {
+  const entries: string[][] = [];
+  let current: string[] = [];
+
+  for (const line of source.split("\n")) {
+    // Anything after the `===` marker is a comment and ignored.
+    if (line.trim().startsWith(SEPARATOR)) {
+      pushEntry(entries, current);
+      current = [];
+    } else {
+      current.push(line);
+    }
+  }
+  pushEntry(entries, current);
+
+  return entries;
+}
+
+function pushEntry(entries: string[][], lines: string[]): void {
+  const trimmed = trimEntry(lines);
+  if (trimmed.length > 0) entries.push(trimmed);
+}
+
+function trimEntry(lines: string[]): string[] {
+  const stripped = lines.map((line) => line.replace(/^\t+/, ""));
+  let start = 0;
+  let end = stripped.length;
+  while (start < end && BLANK.test(stripped[start]!)) start += 1;
+  while (end > start && BLANK.test(stripped[end - 1]!)) end -= 1;
+  return stripped.slice(start, end);
+}
+
+function trimLeadingBlankLines(lines: string[]): string[] {
+  let start = 0;
+  while (start < lines.length && BLANK.test(lines[start]!)) start += 1;
+  return lines.slice(start);
+}
+
+function assertAttributeName(index: number, key: string, name: string): void {
+  if (name === "" || !ATTRIBUTE_NAME.test(name)) {
+    fail(index, `"${key}" does not have a valid attribute name`);
+  }
+}
+
+function normalizeSource(source: string): string {
+  return source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+}
+
+function fail(index: number, message: string): never {
+  throw new Error(`VDS: entry ${index}: ${message}`);
+}

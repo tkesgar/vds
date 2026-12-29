@@ -1,0 +1,22 @@
+{
+  "name": "vds",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "bun run --filter @tkesgar/vds build",
+    "test": "bun run --filter @tkesgar/vds test",
+    "dev": "bun run --filter @tkesgar/vds-demo dev",
+    "dev:vn": "bun run --filter @tkesgar/vds-vn-demo dev",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
+  },
+  "devDependencies": {
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0"
+  }
+}

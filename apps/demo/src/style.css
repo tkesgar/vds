@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.demo {
+  max-width: 40rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+}
+
+.demo__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+}
+
+.demo__header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.demo__header p {
+  margin: 0;
+  opacity: 0.7;
+}
+
+.demo__actions {
+  margin: 1rem 0;
+}
+
+.demo__output pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  border-radius: 0.5rem;
+  background: rgb(127 127 127 / 15%);
+}
+
+.vds-message {
+  cursor: pointer;
+  padding: 1rem 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(127 127 127 / 35%);
+  border-left-width: 0.35rem;
+}
+
+.vds-message--curious {
+  border-left-color: #6aa9ff;
+}
+
+.vds-message--happy {
+  border-left-color: #4cc38a;
+}
+
+.vds-message--disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.vds-message__speaker {
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+}
+
+.vds-message__body {
+  white-space: pre-line;
+}
+
+.vds-message__body p {
+  margin: 0 0 0.5rem;
+}
+
+.vds-speaker {
+  letter-spacing: 0.02em;
+}
+
+.vds-typewriter {
+  font-style: italic;
+}
