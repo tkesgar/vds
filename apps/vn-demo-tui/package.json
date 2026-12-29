@@ -1,0 +1,25 @@
+{
+  "name": "@tkesgar/vds-vn-demo-tui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "NODE_OPTIONS='--experimental-ffi --disable-warning=ExperimentalWarning' vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "start": "node --experimental-ffi --disable-warning=ExperimentalWarning dist/main.js",
+    "check": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@opentui/core": "^0.9.15",
+    "@tkesgar/vds": "workspace:*",
+    "@vue/compiler-dom": "^3.5.48",
+    "vue": "^3.5.48",
+    "vue-termui": "^0.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vue-tsc": "^3.4.5"
+  }
+}

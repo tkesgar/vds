@@ -1,0 +1,269 @@
+=== INTRODUCTION
+=== ============
+	label: introduction
+	.@enter: $scene.setBackground('tavern')
+	---
+	At a roadside tavern, Morfo discovers that being handsome is sometimes a terrible inconvenience.
+===
+	.@enter: $sprites.show('morfo', 'center', 'neutral')
+	---
+	Morfo sits at a table, blissfully unaware of the romantic catastrophe approaching him.
+===
+	.@enter: $sprites.show('ganska', 'left', 'happy')
+	---
+	[Ganska]
+	Morfo, darling. I've packed your lunch, washed your cloak, and prepared a warm bath.
+===
+	.@enter: $sprites.show('finna', 'right', 'smug')
+	---
+	[Finna]
+	How adorable. I've prepared a portal to the Demon Realm, three stolen treasures, and a dragon who wants us dead.
+===
+	.@enter: $sprites.setVariant('morfo', 'surprised')
+	---
+	[Morfo]
+	Why does your idea of romance always involve something trying to kill me?
+===
+	.@enter: $sprites.setVariant('finna', 'happy')
+	---
+	[Finna]
+	Because surviving together is romantic, sweetheart!
+===
+	.@enter: $sprites.setVariant('ganska', 'happy')
+	---
+	[Ganska]
+	Or we could simply grow old together, surrounded by children and grandchildren.
+===
+	.@enter: $sprites.setVariant('finna', 'angry')
+	---
+	[Finna]
+	Boring!
+===
+	.@enter: $sprites.setVariant('ganska', 'angry')
+	---
+	[Ganska]
+	Reckless!
+===
+	.@enter: $sprites.setVariant('morfo', 'worried')
+	---
+	[Morfo]
+	Beautiful. They're both beautiful. I'm going to die.
+===
+	.@enter: $sprites.setVariant('ganska', 'happy')
+	---
+	[Ganska]
+	So, darling, will you come home with me?
+===
+	.@enter: $sprites.setVariant('finna', 'smug')
+	---
+	[Finna]
+	Or will you come conquer the world with me?
+===
+	.@enter: $sprites.setVariant('morfo', 'embarrassed')
+	---
+	[Morfo]
+	I... uh...
+===
+	label: choice
+	.@enter: $sprites.focusAll()
+	---
+	<vds-choices>
+	  <vds-choice @select="$dialogue.jump('ending-ganska')">
+		Choose Ganska: A caring family.
+	  </vds-choice>
+
+	  <vds-choice @select="$dialogue.jump('ending-finna')">
+		Choose Finna: A thrilling adventure.
+	  </vds-choice>
+
+	  <vds-choice
+		v-if="$state.getValue('endings.ganska') && $state.getValue('endings.finna')"
+		@select="$dialogue.jump('ending-both')"
+	  >
+		Choose both: A rather complicated future.
+	  </vds-choice>
+	</vds-choices>
+
+=== ENDING: GANSKA
+=== ==============
+	label: ending-ganska
+	.@enter:
+	  - $scene.setBackground('family-home')
+	  - $sprites.clear()
+	  - $sprites.show('ganska', 'left', 'happy')
+	  - $sprites.show('morfo', 'right', 'happy')
+	---
+	[Ganska]
+	Welcome home, darling.
+===
+	Years later, Morfo finds himself surrounded by laughter, warm meals, and an astonishing number of children.
+===
+	.@enter: $sprites.setVariant('morfo', 'happy')
+	---
+	[Morfo]
+	I never imagined happiness could be this peaceful.
+===
+	.@enter: $sprites.setVariant('ganska', 'smug')
+	---
+	[Ganska]
+	Oh, darling. Wait until the children wake up.
+===
+	From upstairs comes an enormous crash.
+===
+	.@enter: $sprites.setVariant('morfo', 'surprised')
+	---
+	[Morfo]
+	...Peaceful?
+===
+	label: ending-ganska-final
+	.@enter:
+	  - $scene.setBackground('cg-ending-ganska')
+	  - $sprites.clear()
+	  - $state.setValue('endings.ganska', true)
+	.@leave: $dialogue.end()
+	---
+
+=== ENDING: FINNA
+=== =============
+	label: ending-finna
+	.@enter:
+	  - $scene.setBackground('dragon-flight')
+	  - $sprites.clear()
+	  - $sprites.show('finna', 'left', 'happy')
+	  - $sprites.show('morfo', 'right', 'worried')
+	---
+	[Finna]
+	Hold on tight, handsome!
+===
+	Morfo and Finna race across the skies on the back of a stolen dragon.
+===
+	.@enter: $sprites.setVariant('morfo', 'surprised')
+	---
+	[Morfo]
+	YOU SAID THIS WAS A ROMANTIC GETAWAY!
+===
+	.@enter: $sprites.setVariant('finna', 'smug')
+	---
+	[Finna]
+	IT IS! LOOK AT THE SUNSET!
+===
+	.@enter: $sprites.setVariant('morfo', 'worried')
+	---
+	[Morfo]
+	WE'RE BEING CHASED BY AN ARMY!
+===
+	.@enter: $sprites.setVariant('finna', 'happy')
+	---
+	[Finna]
+	AND THEY'RE ALL JEALOUS!
+===
+	label: ending-finna-final
+	.@enter: $state.setValue('endings.finna', true)
+	.@leave:
+	  - $scene.setBackground('cg-ending-finna')
+	  - $sprites.clear()
+	  - $dialogue.end()
+	---
+
+=== ENDING: BOTH
+=== ============
+	label: ending-both
+	.@enter:
+	  - $scene.setBackground('tavern')
+	  - $sprites.clear()
+	  - $sprites.show('morfo', 'center', 'neutral')
+	  - $sprites.show('ganska', 'left', 'happy')
+	  - $sprites.show('finna', 'right', 'smug')
+	---
+	Morfo has finally made his decision.
+===
+	.@enter: $sprites.setVariant('morfo', 'confident')
+	---
+	[Morfo]
+	I've made my decision.
+===
+	.@enter: $sprites.setVariant('ganska', 'curious')
+	---
+	[Ganska]
+	Yes, darling?
+===
+	.@enter: $sprites.setVariant('finna', 'curious')
+	---
+	[Finna]
+	Well? Don't keep us waiting!
+===
+	.@enter: $sprites.setVariant('morfo', 'happy')
+	---
+	[Morfo]
+	I choose... both of you.
+===
+	.@enter: $sprites.focusAll()
+	---
+	Silence.
+===
+	.@enter: $sprites.setVariant('ganska', 'smug')
+	---
+	[Ganska]
+	My, my. How ambitious.
+===
+	.@enter: $sprites.setVariant('finna', 'happy')
+	---
+	[Finna]
+	Oho? Our handsome little hero has finally grown a backbone!
+===
+	.@enter: $sprites.setVariant('morfo', 'worried')
+	---
+	[Morfo]
+	So... you're not angry?
+===
+	[Ganska]
+	Of course not, darling.
+===
+	[Finna]
+	Not at all, sweetheart.
+===
+	.@enter: $sprites.setVariant('ganska', 'happy')
+	---
+	[Ganska]
+	I'll handle the household.
+===
+	.@enter: $sprites.setVariant('finna', 'happy')
+	---
+	[Finna]
+	And I'll handle the adventures!
+===
+	.@enter: $sprites.setVariant('morfo', 'happy')
+	---
+	[Morfo]
+	That sounds surprisingly reasonable.
+===
+	.@enter: $sprites.setVariant('ganska', 'smug')
+	---
+	[Ganska]
+	Naturally, you'll help raise the children.
+===
+	.@enter: $sprites.setVariant('finna', 'smug')
+	---
+	[Finna]
+	And fight dragons every weekend!
+===
+	.@enter: $sprites.setVariant('morfo', 'surprised')
+	---
+	[Morfo]
+	...
+===
+	[Morfo]
+	Can I reconsider?
+===
+	.@enter: $sprites.focusAll()
+	---
+	[Ganska & Finna]
+	NO!
+===
+	label: ending-both-final
+	.@leave:
+		- $scene.setBackground('cg-ending-both')
+		- $sprites.clear()
+		- $dialogue.end()
+	---
+===

@@ -10,6 +10,7 @@
     "test": "bun run --filter @tkesgar/vds test",
     "dev": "bun run --filter @tkesgar/vds-demo dev",
     "dev:vn": "bun run --filter @tkesgar/vds-vn-demo dev",
+    "dev:vn-tui": "bun run --filter @tkesgar/vds-vn-demo-tui dev",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
