@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "Compiler for Vue-based Dialogue Script (VDS)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tkesgar/vds.git",
+    "directory": "packages/vds"
+  },
   "files": [
     "dist"
   ],
@@ -17,6 +22,9 @@
       "types": "./dist/vite.d.ts",
       "import": "./dist/vite.js"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "vite build",
