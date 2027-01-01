@@ -11,9 +11,10 @@ import {
   onMounted,
   useSlots,
 } from "vue-termui";
-import { registerDismisser } from "../runtime/dialogue";
+import { advance, lockDialogue, registerDismisser, unlockDialogue } from "../runtime/dialogue";
 import { collectText, isTextualContent } from "./slotText";
 
+const props = defineProps<{ manual?: boolean }>();
 const emit = defineEmits<{ enter: []; leave: [] }>();
 
 const slots = useSlots();
@@ -21,8 +22,14 @@ const hasContent = computed(() => Boolean(slots.default || slots.speaker));
 
 let unregister: (() => void) | undefined;
 
+function leave(): void {
+  unlockDialogue();
+  advance();
+}
+
 onMounted(() => {
   emit("enter");
+  if (props.manual) lockDialogue();
   unregister = registerDismisser(() => emit("leave"));
 });
 
@@ -65,7 +72,7 @@ const MessageBody = defineComponent({
       <slot name="speaker" />
     </Box>
     <MessageBody>
-      <slot />
+      <slot :leave="leave" />
     </MessageBody>
   </Box>
 </template>

@@ -17,20 +17,35 @@ function contents(vds: string, opts?: VDSCompilerOptions): string[] {
   return compileEntries(vds, opts).map((entry) => entry.content);
 }
 
-function vueErrors(template: string): string[] {
+function vueParseErrors(template: string): string[] {
   const errors: string[] = [];
-  compileVueTemplate(template, {
+  const { code } = compileVueTemplate(template, {
     onError: (error) => {
       errors.push(error.message);
     },
   });
-  return errors;
+  if (errors.length > 0) return errors;
+  try {
+    new Function(code);
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)];
+  }
+  return [];
 }
 
 describe("README examples", () => {
   it("compiles hello world", () => {
     expect(compileEntries("Hello world!\n")).toEqual([
-      { id: "7a78f512-0", content: "<vds-message>Hello world!</vds-message>" },
+      {
+        id: "7a78f512-0",
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "Hello world!",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
@@ -41,9 +56,11 @@ describe("README examples", () => {
         content: [
           "<vds-message>",
           "  <template #speaker>",
-          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+          '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
           "  </template>",
+          '  <template #default="$message">',
           "Hello world!",
+          "  </template>",
           "</vds-message>",
         ].join("\n"),
       },
@@ -57,17 +74,21 @@ describe("README examples", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hello world!",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="lio">Lio</vds-speaker>',
+        '    <vds-speaker speaker="lio" v-slot="$speaker">Lio</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Who are you?",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -80,7 +101,13 @@ describe("README examples", () => {
     expect(entries).toEqual([
       {
         id: "intro-1",
-        content: `<vds-message :foo="'bar'" :baz="'uwu'" :speed="30">Hello world!</vds-message>`,
+        content: [
+          '<vds-message :foo="\'bar\'" :baz="\'uwu\'" :speed="30">',
+          '  <template #default="$message">',
+          "Hello world!",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
       },
     ]);
   });
@@ -100,9 +127,11 @@ describe("README examples", () => {
         content: [
           `<vds-message :variant="player.hasMetSofia ? 'happy' : 'curious'">`,
           "  <template #speaker>",
-          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+          '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
           "  </template>",
+          '  <template #default="$message">',
           "Hello, {{ player.name }}!",
+          "  </template>",
           "</vds-message>",
         ].join("\n"),
       },
@@ -121,7 +150,13 @@ describe("README examples", () => {
     expect(entries).toEqual([
       {
         id: "2fa60a1a-0",
-        content: `<vds-message @complete="quests.complete('introduction')" @click.once="dialogue.skip">Welcome to the guild!</vds-message>`,
+        content: [
+          '<vds-message @complete="quests.complete(\'introduction\')" @click.once="dialogue.skip">',
+          '  <template #default="$message">',
+          "Welcome to the guild!",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
       },
     ]);
   });
@@ -137,9 +172,11 @@ describe("README examples", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         body,
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -172,11 +209,13 @@ describe("README examples", () => {
         content: [
           `<vds-message :speed="30" :variant="'neutral'" :disabled="game.isPaused" @complete="dialogue.onMessageComplete">`,
           "  <template #speaker>",
-          '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+          '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
           "  </template>",
+          '  <template #default="$message">',
           "Hello, {{ player.name }}!",
           "",
           "I've been waiting for you.",
+          "  </template>",
           "</vds-message>",
         ].join("\n"),
       },
@@ -185,9 +224,11 @@ describe("README examples", () => {
         content: [
           `<vds-message :speed="60" @complete="quests.complete('intro')">`,
           "  <template #speaker>",
-          '    <vds-speaker speaker="lio">Lio</vds-speaker>',
+          '    <vds-speaker speaker="lio" v-slot="$speaker">Lio</vds-speaker>',
           "  </template>",
+          '  <template #default="$message">',
           "Who are you?",
+          "  </template>",
           "</vds-message>",
         ].join("\n"),
       },
@@ -226,13 +267,15 @@ describe("README examples", () => {
         content: [
           '<dialogue-message :speed="60" @complete="dialogue.next">',
           "  <template #speaker>",
-          '    <dialogue-character speaker="sofia">Sofia</dialogue-character>',
+          '    <dialogue-character speaker="sofia" v-slot="$speaker">Sofia</dialogue-character>',
           "  </template>",
+          '  <template #default="$message">',
           "Hello, {{ player.name }}!",
           "",
           '<vds-pause :duration="500" />',
           "",
           "I've been waiting for you.",
+          "  </template>",
           "</dialogue-message>",
         ].join("\n"),
       },
@@ -243,24 +286,49 @@ describe("README examples", () => {
 describe("source scanning", () => {
   it("strips all leading tabs and preserves other leading whitespace", () => {
     expect(contents("\t\tHello\n\t  indented\n  spaced")).toEqual([
-      "<vds-message>Hello\n  indented\n  spaced</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "  indented",
+        "  spaced",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("dedents entries by the leading spaces of the first structural line", () => {
     expect(compileEntries("    ---\n    id: a\n    ---\n    Hello")).toEqual([
-      { id: "a", content: "<vds-message>Hello</vds-message>" },
+      {
+        id: "a",
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
     expect(contents("  label: intro\n  .speed: 30\n\n  Hello")).toEqual([
-      `<vds-message :speed="30">Hello</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(contents("    [Sofia]\n    Hello")).toEqual([
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hello",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -274,63 +342,166 @@ describe("source scanning", () => {
 
   it("preserves spaces deeper than the entry indentation", () => {
     expect(contents("    Hello\n        deeper\n      middle\n  shallow")).toEqual([
-      "<vds-message>Hello\n    deeper\n  middle\nshallow</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "    deeper",
+        "  middle",
+        "shallow",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("ignores blank lines and YAML comments when finding the entry indentation", () => {
     expect(contents("\n    # comment\n    .speed: 30\n\n    Hello")).toEqual([
-      `<vds-message :speed="30">Hello</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("supports indented block scalar frontmatter", () => {
     expect(contents("    .note: |-\n      line one\n      line two\n\n    Hello")).toEqual([
-      `<vds-message :note="'line one\\nline two'">Hello</vds-message>`,
+      [
+        "<vds-message :note=\"'line one\\nline two'\">",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("preserves blank lines inside the body and trims blank lines at the edges", () => {
     expect(contents("\n\n  \nHello\n\nWorld\n\n")).toEqual([
-      "<vds-message>Hello\n\nWorld</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "",
+        "World",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("normalizes CRLF and lone CR line endings", () => {
-    expect(contents("a\r\nb\rc\nd")).toEqual(["<vds-message>a\nb\nc\nd</vds-message>"]);
+    expect(contents("a\r\nb\rc\nd")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "a",
+        "b",
+        "c",
+        "d",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("strips a leading BOM", () => {
-    expect(contents("\uFEFFHello")).toEqual(["<vds-message>Hello</vds-message>"]);
+    expect(contents("\uFEFFHello")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("splits on lines that start with ===", () => {
     expect(contents("a\n  ===  \nb\n\t===\nc")).toEqual([
-      "<vds-message>a</vds-message>",
-      "<vds-message>b</vds-message>",
-      "<vds-message>c</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "a",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "b",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "c",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("ignores the comment after the separator marker", () => {
     expect(contents("a\n=== INTRODUCTION\n=== ====\nb\n===ENDING\nc")).toEqual([
-      "<vds-message>a</vds-message>",
-      "<vds-message>b</vds-message>",
-      "<vds-message>c</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "a",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "b",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "c",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("does not split on lines that merely contain ===", () => {
     expect(contents("a === b\n{{ a === b }}\n===")).toEqual([
-      "<vds-message>a === b\n{{ a === b }}</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "a === b",
+        "{{ a === b }}",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("skips empty entries without consuming an index", () => {
     const entries = compileEntries("a\n===\n===\n\n===\n===\nb\n===");
     expect(entries.map((entry) => entry.content)).toEqual([
-      "<vds-message>a</vds-message>",
-      "<vds-message>b</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "a",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "b",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(entries[0]!.id).toMatch(/-0$/);
     expect(entries[1]!.id).toMatch(/-1$/);
@@ -348,18 +519,73 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hi",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
   });
 
   it("does not treat lines without matching brackets as a speaker", () => {
-    expect(contents("[Sofia] extra\nHi")).toEqual(["<vds-message>[Sofia] extra\nHi</vds-message>"]);
-    expect(contents("[]\nHi")).toEqual(["<vds-message>[]\nHi</vds-message>"]);
-    expect(contents("Hi\n[Sofia]")).toEqual(["<vds-message>Hi\n[Sofia]</vds-message>"]);
+    expect(contents("[Sofia] extra\nHi")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "[Sofia] extra",
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+    expect(contents("Hi\n[Sofia]")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hi",
+        "[Sofia]",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("accepts speaker lines with an empty display name", () => {
+    expect(contents("[]\nHi")).toEqual([
+      [
+        "<vds-message>",
+        "  <template #speaker>",
+        "    <vds-speaker />",
+        "  </template>",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+
+    for (const declaration of ["[]", "[: ]", "[:]"]) {
+      expect(contents(`${declaration}\nHi`)[0]).toContain("    <vds-speaker />");
+      expect(contents(`${declaration}\nHi`)[0]).not.toContain("v-slot");
+    }
+
+    expect(contents("[Sofia: ]\nHi")[0]).toContain('    <vds-speaker speaker="Sofia" />');
+    expect(contents("[finna:]\nHi")[0]).toContain('    <vds-speaker speaker="finna" />');
+    expect(contents("[finna:]\nHi")[0]).not.toContain("v-slot");
+  });
+
+  it("supports an empty body after an empty speaker declaration", () => {
+    expect(contents("[finna:]\n\n")).toEqual([
+      [
+        "<vds-message>",
+        "  <template #speaker>",
+        '    <vds-speaker speaker="finna" />',
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("supports an empty body after the speaker line", () => {
@@ -367,7 +593,7 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
         "</vds-message>",
       ].join("\n"),
@@ -376,7 +602,7 @@ describe("speaker declaration", () => {
 
   it("preserves Vue interpolation in the speaker", () => {
     expect(contents("[{{ player.name }}]\nHi")[0]).toContain(
-      '<vds-speaker speaker="player">{{ player.name }}</vds-speaker>',
+      '<vds-speaker speaker="player" v-slot="$speaker">{{ player.name }}</vds-speaker>',
     );
   });
 
@@ -385,9 +611,11 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hi",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -395,37 +623,50 @@ describe("speaker declaration", () => {
 
   it("slugifies display names using the leading word characters", () => {
     expect(contents("[Sofia Luger]\nHi")[0]).toContain(
-      '<vds-speaker speaker="sofia">Sofia Luger</vds-speaker>',
+      '<vds-speaker speaker="sofia" v-slot="$speaker">Sofia Luger</vds-speaker>',
     );
     expect(contents("[Herbert-Lewis John]\nHi")[0]).toContain(
-      '<vds-speaker speaker="herbert">Herbert-Lewis John</vds-speaker>',
+      '<vds-speaker speaker="herbert" v-slot="$speaker">Herbert-Lewis John</vds-speaker>',
     );
     expect(contents("[Void_NULL]\nHi")[0]).toContain(
-      '<vds-speaker speaker="void_null">Void_NULL</vds-speaker>',
+      '<vds-speaker speaker="void_null" v-slot="$speaker">Void_NULL</vds-speaker>',
     );
-    expect(contents("[***]\nHi")[0]).toContain("<vds-speaker>***</vds-speaker>");
+    expect(contents("[***]\nHi")[0]).toContain('<vds-speaker v-slot="$speaker">***</vds-speaker>');
   });
 
   it("uses explicit aliases verbatim after trimming", () => {
     expect(contents("[sofia: Unknown Passerby]\nHi")[0]).toContain(
-      '<vds-speaker speaker="sofia">Unknown Passerby</vds-speaker>',
+      '<vds-speaker speaker="sofia" v-slot="$speaker">Unknown Passerby</vds-speaker>',
     );
     expect(contents("[ Sofia : Unknown Passerby ]\nHi")[0]).toContain(
-      '<vds-speaker speaker="Sofia">Unknown Passerby</vds-speaker>',
+      '<vds-speaker speaker="Sofia" v-slot="$speaker">Unknown Passerby</vds-speaker>',
     );
     expect(contents('[a&"b: Quoted]\nHi')[0]).toContain(
-      '<vds-speaker speaker="a&amp;&quot;b">Quoted</vds-speaker>',
+      '<vds-speaker speaker="a&amp;&quot;b" v-slot="$speaker">Quoted</vds-speaker>',
     );
   });
 
   it("omits the speaker attribute for explicit empty aliases", () => {
-    expect(contents("[: No Alias]\nHi")[0]).toContain("<vds-speaker>No Alias</vds-speaker>");
+    expect(contents("[: No Alias]\nHi")[0]).toContain(
+      '<vds-speaker v-slot="$speaker">No Alias</vds-speaker>',
+    );
     expect(contents("[: No Alias]\nHi")[0]).not.toContain("speaker=");
   });
 
-  it("treats speaker lines with an empty display name as body text", () => {
-    expect(contents("[: ]\nHi")).toEqual(["<vds-message>[: ]\nHi</vds-message>"]);
-    expect(contents("[Sofia: ]\nHi")).toEqual(["<vds-message>[Sofia: ]\nHi</vds-message>"]);
+  it("passes speaker frontmatter attributes to an empty speaker component", () => {
+    const vds = [
+      "speaker:",
+      "  .variant: happy",
+      '  .:speed: "30"',
+      "  .@enter: onSpeakerEnter()",
+      "",
+      "[finna:]",
+      "Hi",
+    ].join("\n");
+
+    expect(contents(vds)[0]).toContain(
+      `    <vds-speaker speaker="finna" :variant="'happy'" :speed="30" @enter="onSpeakerEnter()" />`,
+    );
   });
 
   it("passes speaker frontmatter attributes to the speaker component", () => {
@@ -443,9 +684,11 @@ describe("speaker declaration", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        `    <vds-speaker speaker="sofia" :variant="'happy'" :speed="30" @enter="onSpeakerEnter('sofia')">Unknown Passerby</vds-speaker>`,
+        `    <vds-speaker speaker="sofia" :variant="'happy'" :speed="30" @enter="onSpeakerEnter('sofia')" v-slot="$speaker">Unknown Passerby</vds-speaker>`,
         "  </template>",
+        '  <template #default="$message">',
         "Hello world!",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -458,9 +701,11 @@ describe("speaker declaration", () => {
       [
         `<vds-message :speed="30">`,
         "  <template #speaker>",
-        `    <vds-speaker speaker="sofia" :variant="'happy'">Sofia</vds-speaker>`,
+        `    <vds-speaker speaker="sofia" :variant="'happy'" v-slot="$speaker">Sofia</vds-speaker>`,
         "  </template>",
+        '  <template #default="$message">',
         "Hi",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -494,22 +739,53 @@ describe("speaker declaration", () => {
 describe("frontmatter", () => {
   it("accepts an opening --- line", () => {
     expect(compileEntries("---\nid: a\n---\nHello")).toEqual([
-      { id: "a", content: "<vds-message>Hello</vds-message>" },
+      {
+        id: "a",
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
   it("accepts an empty frontmatter block", () => {
-    expect(contents("---\n---\nHello")).toEqual(["<vds-message>Hello</vds-message>"]);
+    expect(contents("---\n---\nHello")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("treats blank or comment-only frontmatter as empty", () => {
     expect(contents("---\n  \n# just a comment\n# another\n---\nHello")).toEqual([
-      "<vds-message>Hello</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("ignores blank lines between the frontmatter and the body", () => {
-    expect(contents("id: a\n---\n\n\nHello")).toEqual(["<vds-message>Hello</vds-message>"]);
+    expect(contents("id: a\n---\n\n\nHello")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("compiles frontmatter without a body", () => {
@@ -547,7 +823,19 @@ describe("frontmatter", () => {
 
   it("keeps YAML scalar types in metadata", () => {
     expect(compileEntries("id: a\ncount: 3\nflag: true\nratio: 1.5\n---\nHi")).toEqual([
-      { id: "a", count: 3, flag: true, ratio: 1.5, content: "<vds-message>Hi</vds-message>" },
+      {
+        id: "a",
+        count: 3,
+        flag: true,
+        ratio: 1.5,
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "Hi",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
@@ -565,13 +853,31 @@ describe("frontmatter", () => {
 describe("implicit frontmatter", () => {
   it("recognizes metadata and attributes without fences", () => {
     expect(compileEntries("id: intro\n.speed: 30\nHello")).toEqual([
-      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+      {
+        id: "intro",
+        content: [
+          '<vds-message :speed="30">',
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
   it("accepts an optional trailing --- terminator", () => {
     expect(compileEntries("id: intro\n.speed: 30\n---\nHello")).toEqual([
-      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+      {
+        id: "intro",
+        content: [
+          '<vds-message :speed="30">',
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
@@ -587,29 +893,77 @@ describe("implicit frontmatter", () => {
 
   it("uses a blank line to separate frontmatter from the body", () => {
     expect(compileEntries("id: intro\n.speed: 30\n\nHello")).toEqual([
-      { id: "intro", content: `<vds-message :speed="30">Hello</vds-message>` },
+      {
+        id: "intro",
+        content: [
+          '<vds-message :speed="30">',
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
   it("stops implicit frontmatter at the first blank line", () => {
     expect(contents(".speed: 30\n\n.other: 1\nBody")).toEqual([
-      `<vds-message :speed="30">.other: 1\nBody</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        ".other: 1",
+        "Body",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(contents("id: intro\n\n.speed: 30\nHello")).toEqual([
-      "<vds-message>id: intro\n\n.speed: 30\nHello</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "id: intro",
+        "",
+        ".speed: 30",
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("leaves metadata-only lines and screenplay-style dialogue in the body", () => {
-    expect(contents("id: intro\nHello")).toEqual(["<vds-message>id: intro\nHello</vds-message>"]);
+    expect(contents("id: intro\nHello")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "id: intro",
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
     expect(contents("Alice: Hello\nBob: Hi")).toEqual([
-      "<vds-message>Alice: Hello\nBob: Hi</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Alice: Hello",
+        "Bob: Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("stops recognizing metadata after the first attribute key", () => {
     expect(contents(".speed: 30\nTime: 10:00\nBob: Hi")).toEqual([
-      `<vds-message :speed="30">Time: 10:00\nBob: Hi</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        "Time: 10:00",
+        "Bob: Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -618,9 +972,11 @@ describe("implicit frontmatter", () => {
       [
         '<vds-message :speed="30">',
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hello",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -640,28 +996,61 @@ describe("implicit frontmatter", () => {
     expect(compileEntries(vds)).toEqual([
       {
         id: "intro",
-        content: `<vds-message @enter="scene.setBackground('tavern'); sprites.clear()">Hello</vds-message>`,
+        content: [
+          `<vds-message @enter="(function () {`,
+          "  scene.setBackground('tavern');",
+          "  sprites.clear();",
+          '})()">',
+          '  <template #default="$message">',
+          "Hello",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
       },
     ]);
   });
 
   it("supports block scalar values", () => {
     expect(contents(".note: |-\n  line one\n  line two\n\nHello")).toEqual([
-      `<vds-message :note="'line one\\nline two'">Hello</vds-message>`,
+      [
+        "<vds-message :note=\"'line one\\nline two'\">",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("keeps blank lines inside a block scalar value", () => {
     expect(contents(".note: |-\n  line one\n\n  line two\n\nHello")).toEqual([
-      `<vds-message :note="'line one\\n\\nline two'">Hello</vds-message>`,
+      [
+        "<vds-message :note=\"'line one\\n\\nline two'\">",
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("compiles multiple implicit entries independently", () => {
     const entries = compileEntries(".speed: 10\nFirst\n===\n.next: true\nSecond");
     expect(entries.map((entry) => entry.content)).toEqual([
-      `<vds-message :speed="10">First</vds-message>`,
-      `<vds-message :next="true">Second</vds-message>`,
+      [
+        '<vds-message :speed="10">',
+        '  <template #default="$message">',
+        "First",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+      [
+        '<vds-message :next="true">',
+        '  <template #default="$message">',
+        "Second",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -673,13 +1062,32 @@ describe("implicit frontmatter", () => {
 
   it("can be disabled with implicitFrontmatter: false", () => {
     expect(contents(".speed: 30\nHello", { implicitFrontmatter: false })).toEqual([
-      "<vds-message>.speed: 30\nHello</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        ".speed: 30",
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(contents(".speed: 30\n---\nHello", { implicitFrontmatter: false })).toEqual([
-      `<vds-message :speed="30">Hello</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(contents("---\n.speed: 30\n---\nHello", { implicitFrontmatter: false })).toEqual([
-      `<vds-message :speed="30">Hello</vds-message>`,
+      [
+        '<vds-message :speed="30">',
+        '  <template #default="$message">',
+        "Hello",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 });
@@ -688,7 +1096,16 @@ describe("custom entries", () => {
   it("returns entries and customEntries", () => {
     expect(compile("Hello")).toEqual({
       entries: [
-        { id: expect.stringMatching(DEFAULT_ID), content: "<vds-message>Hello</vds-message>" },
+        {
+          id: expect.stringMatching(DEFAULT_ID),
+          content: [
+            "<vds-message>",
+            '  <template #default="$message">',
+            "Hello",
+            "  </template>",
+            "</vds-message>",
+          ].join("\n"),
+        },
       ],
       customEntries: {},
     });
@@ -969,7 +1386,13 @@ describe("attribute keys", () => {
     ].join("\n");
 
     expect(contents(vds)).toEqual([
-      `<vds-message :text="'bar'" :empty="''" :count="30" :float="1.5" :flag="true" :none="null" :list="[1, 'two', { three: 4 }]" :map="{ 'data-id': 'a', validKey: 'b' }" :emptyList="[]" :emptyMap="{}">Hi</vds-message>`,
+      [
+        '<vds-message :text="\'bar\'" :empty="\'\'" :count="30" :float="1.5" :flag="true" :none="null" :list="[1, \'two\', { three: 4 }]" :map="{ \'data-id\': \'a\', validKey: \'b\' }" :emptyList="[]" :emptyMap="{}">',
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -984,19 +1407,37 @@ describe("attribute keys", () => {
     ].join("\n");
 
     expect(contents(vds)).toEqual([
-      `<vds-message :label="'it\\'s a &quot;test&quot; &amp; more'" :note="'line one\\nline two'">Hi</vds-message>`,
+      [
+        "<vds-message :label=\"'it\\'s a &quot;test&quot; &amp; more'\" :note=\"'line one\\nline two'\">",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("accepts hyphenated attribute names", () => {
     expect(contents(".data-id: 1\n---\nHi")).toEqual([
-      `<vds-message :data-id="1">Hi</vds-message>`,
+      [
+        '<vds-message :data-id="1">',
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
   it("preserves dynamic expressions with modifiers", () => {
     expect(contents(".:class.camel: cls\n---\nHi")).toEqual([
-      `<vds-message :class.camel="cls">Hi</vds-message>`,
+      [
+        '<vds-message :class.camel="cls">',
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -1009,7 +1450,13 @@ describe("attribute keys", () => {
     ].join("\n");
 
     expect(contents(vds)).toEqual([
-      `<vds-message :label="player.name === &quot;Sofia&quot; ? 'yes' : 'no'" @select="a &amp;&amp; b">Hi</vds-message>`,
+      [
+        "<vds-message :label=\"player.name === &quot;Sofia&quot; ? 'yes' : 'no'\" @select=\"a &amp;&amp; b\">",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -1025,7 +1472,56 @@ describe("attribute keys", () => {
     );
   });
 
-  it("joins array event handlers with semicolons", () => {
+  it("wraps string event handlers containing await in a caught async IIFE", () => {
+    expect(contents(".@enter: await $sprites.move('finna', 'center')\n---\nHi")[0]).toContain(
+      `@enter="(async function () { await $sprites.move('finna', 'center') })().catch(error => vdsAsyncHandler({ error }))"`,
+    );
+    expect(contents(".@enter: const ready = await load(); ready.start()\n---\nHi")[0]).toContain(
+      `@enter="(async function () { const ready = await load(); ready.start() })().catch(error => vdsAsyncHandler({ error }))"`,
+    );
+  });
+
+  it("keeps string handlers without await inline", () => {
+    expect(contents(".@enter: let x = 1\n---\nHi")[0]).toContain(`@enter="let x = 1"`);
+  });
+
+  it("supports statement handlers in array form", () => {
+    const vds = [
+      ".@enter:",
+      "  - const bonus = 1;",
+      "  - let total = roll + bonus",
+      "  - total += 1",
+      "  - $state.setValue('total', total)",
+      "---",
+      "Hi",
+    ].join("\n");
+
+    expect(contents(vds)[0]).toContain(
+      [
+        `@enter="(function () {`,
+        "  const bonus = 1;",
+        "  let total = roll + bonus;",
+        "  total += 1;",
+        "  $state.setValue('total', total);",
+        '})()"',
+      ].join("\n"),
+    );
+  });
+
+  it("wraps async array event handlers in a caught async IIFE", () => {
+    const vds = [".@enter:", "  - const step = 1", "  - await run(step)", "---", "Hi"].join("\n");
+
+    expect(contents(vds)[0]).toContain(
+      [
+        `@enter="(async function () {`,
+        "  const step = 1;",
+        "  await run(step);",
+        '})().catch(error => vdsAsyncHandler({ error }))"',
+      ].join("\n"),
+    );
+  });
+
+  it("wraps array event handlers in an IIFE statement block", () => {
     const vds = [
       ".@enter:",
       "  - $scene.setBackground('tavern')",
@@ -1035,12 +1531,45 @@ describe("attribute keys", () => {
     ].join("\n");
 
     expect(contents(vds)).toEqual([
-      `<vds-message @enter="$scene.setBackground('tavern'); $sprites.clear()">Hi</vds-message>`,
+      [
+        `<vds-message @enter="(function () {`,
+        "  $scene.setBackground('tavern');",
+        "  $sprites.clear();",
+        '})()">',
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
+  it("defers generated event handlers under Vue's browser template compiler", async () => {
+    const { compile: compileBrowser } = (await import(
+      new URL("../node_modules/@vue/compiler-dom/dist/compiler-dom.esm-browser.js", import.meta.url)
+        .href
+    )) as { compile: typeof compileVueTemplate };
+    const templates = [
+      contents(".@enter:\n  - scene.setBackground('tavern')\n  - sprites.clear()\n---\nHi")[0]!,
+      contents(".@enter:\n  - await run()\n---\nHi")[0]!,
+      contents(".@enter: await run()\n---\nHi")[0]!,
+    ];
+    for (const template of templates) {
+      const { code } = compileBrowser(template, { mode: "function" });
+      expect(code).toContain("onEnter: $event =>");
+    }
+  });
+
   it("omits an event attribute for an empty handler array", () => {
-    expect(contents(".@enter: []\n---\nHi")).toEqual(["<vds-message>Hi</vds-message>"]);
+    expect(contents(".@enter: []\n---\nHi")).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
   });
 
   it("compiles an entry with event handlers and an empty body", () => {
@@ -1057,15 +1586,38 @@ describe("attribute keys", () => {
       {
         id: expect.stringMatching(DEFAULT_ID),
         label: "ending-ganska-final",
-        content: `<vds-message @enter="$scene.setBackground('cg-ending-ganska'); $sprites.clear()" @leave="$dialogue.end()"></vds-message>`,
+        content: [
+          `<vds-message @enter="(function () {`,
+          "  $scene.setBackground('cg-ending-ganska');",
+          "  $sprites.clear();",
+          '})()" @leave="$dialogue.end()"></vds-message>',
+        ].join("\n"),
       },
     ]);
   });
 
   it("discards entries with only blank lines", () => {
     expect(compileEntries("a\n===\n\t\n  \n===\nb\n===")).toEqual([
-      { id: expect.stringMatching(/-0$/), content: "<vds-message>a</vds-message>" },
-      { id: expect.stringMatching(/-1$/), content: "<vds-message>b</vds-message>" },
+      {
+        id: expect.stringMatching(/-0$/),
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "a",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
+      {
+        id: expect.stringMatching(/-1$/),
+        content: [
+          "<vds-message>",
+          '  <template #default="$message">',
+          "b",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
+      },
     ]);
   });
 
@@ -1090,7 +1642,13 @@ describe("attribute keys", () => {
     );
 
     expect(contents(vds)).toEqual([
-      `<vds-message @done="onDone" :second="'two'" :first="one" :alpha="1">Hi</vds-message>`,
+      [
+        '<vds-message @done="onDone" :second="\'two\'" :first="one" :alpha="1">',
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
   });
 
@@ -1112,7 +1670,13 @@ describe("options", () => {
       {
         id: expect.stringMatching(DEFAULT_ID),
         chapter: "introduction",
-        content: `<vds-message :speed="60" :onlyDefault="1" :onlyEntry="true">Hi</vds-message>`,
+        content: [
+          '<vds-message :speed="60" :onlyDefault="1" :onlyEntry="true">',
+          '  <template #default="$message">',
+          "Hi",
+          "  </template>",
+          "</vds-message>",
+        ].join("\n"),
       },
     ]);
   });
@@ -1179,9 +1743,11 @@ describe("options", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia#0</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia#0</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "Hi",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -1191,14 +1757,20 @@ describe("options", () => {
     );
 
     expect(contents("[Sofia]\nHi", { transformSpeaker: () => "" })).toEqual([
-      "<vds-message>Hi</vds-message>",
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
     ]);
     expect(contents("[Sofia Luger]\nHi", { transformSpeaker: () => "Ms. Sofia" })[0]).toContain(
-      '<vds-speaker speaker="sofia">Ms. Sofia</vds-speaker>',
+      '<vds-speaker speaker="sofia" v-slot="$speaker">Ms. Sofia</vds-speaker>',
     );
     expect(
       contents("[Sofia: Ms. Sofia]\nHi", { transformSpeaker: () => "Ms. Sofia" })[0],
-    ).toContain('<vds-speaker speaker="Sofia">Ms. Sofia</vds-speaker>');
+    ).toContain('<vds-speaker speaker="Sofia" v-slot="$speaker">Ms. Sofia</vds-speaker>');
   });
 
   it("supports a custom speaker attribute name", () => {
@@ -1206,7 +1778,7 @@ describe("options", () => {
       contents(`[Sofia]\nHi`, {
         speakerAttributeName: "character",
       })[0],
-    ).toContain('<vds-speaker character="sofia">Sofia</vds-speaker>');
+    ).toContain('<vds-speaker character="sofia" v-slot="$speaker">Sofia</vds-speaker>');
 
     expect(() =>
       compile("[Sofia]\nHi", {
@@ -1217,7 +1789,15 @@ describe("options", () => {
 
   it("does not call transformSpeaker without a speaker", () => {
     const transformSpeaker = vi.fn(() => "x");
-    expect(contents("Hi", { transformSpeaker })).toEqual(["<vds-message>Hi</vds-message>"]);
+    expect(contents("Hi", { transformSpeaker })).toEqual([
+      [
+        "<vds-message>",
+        '  <template #default="$message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
     expect(transformSpeaker).not.toHaveBeenCalled();
   });
 
@@ -1227,9 +1807,11 @@ describe("options", () => {
       [
         "<vds-message>",
         "  <template #speaker>",
-        '    <vds-speaker speaker="sofia">Sofia</vds-speaker>',
+        '    <vds-speaker speaker="sofia" v-slot="$speaker">Sofia</vds-speaker>',
         "  </template>",
+        '  <template #default="$message">',
         "HI",
+        "  </template>",
         "</vds-message>",
       ].join("\n"),
     ]);
@@ -1237,6 +1819,42 @@ describe("options", () => {
       "hi",
       expect.objectContaining({ index: 0, speaker: "Sofia", body: "hi" }),
     );
+  });
+
+  it("supports custom scope and async handler names", () => {
+    const vds = [".@enter:", "  - await run()", "---", "[Sofia]", "Hi"].join("\n");
+
+    expect(
+      contents(vds, {
+        messageScopeName: "message",
+        speakerScopeName: "character",
+        asyncHandlerName: "reportHandlerError",
+      }),
+    ).toEqual([
+      [
+        `<vds-message @enter="(async function () {`,
+        "  await run();",
+        '})().catch(error => reportHandlerError({ error }))">',
+        "  <template #speaker>",
+        '    <vds-speaker speaker="sofia" v-slot="character">Sofia</vds-speaker>',
+        "  </template>",
+        '  <template #default="message">',
+        "Hi",
+        "  </template>",
+        "</vds-message>",
+      ].join("\n"),
+    ]);
+  });
+
+  it("rejects invalid scope and async handler names upfront", () => {
+    for (const name of ["messageScopeName", "speakerScopeName", "asyncHandlerName"] as const) {
+      expect(() => compile("", { [name]: "not valid" })).toThrow(
+        `VDS: "${name}" must be a valid JavaScript identifier`,
+      );
+      expect(() => compile("Hi", { [name]: "1bad" })).toThrow(
+        `VDS: "${name}" must be a valid JavaScript identifier`,
+      );
+    }
   });
 
   it("supports custom component and slot names", () => {
@@ -1250,9 +1868,11 @@ describe("options", () => {
       [
         "<dialogue-message>",
         "  <template #character>",
-        '    <dialogue-character speaker="sofia">Sofia</dialogue-character>',
+        '    <dialogue-character speaker="sofia" v-slot="$speaker">Sofia</dialogue-character>',
         "  </template>",
+        '  <template #default="$message">',
         "Hi",
+        "  </template>",
         "</dialogue-message>",
       ].join("\n"),
     ]);
@@ -1260,7 +1880,7 @@ describe("options", () => {
 });
 
 describe("Vue compatibility", () => {
-  it("generates templates that @vue/compiler-dom compiles without errors", () => {
+  it("generates templates that @vue/compiler-dom compiles and parses without errors", () => {
     const vds = [
       "id: one",
       ".speed: 30",
@@ -1276,11 +1896,18 @@ describe("Vue compatibility", () => {
       `.:label: "player.name === \\"Sofia\\" ? 'yes' : 'no'"`,
       "---",
       "Narration with <b>HTML</b> & ampersands.",
+      "===",
+      ".@enter:",
+      "  - const ready = await prepare()",
+      "  - $state.setValue('ready', ready)",
+      "---",
+      "[finna:]",
+      "Hi",
     ].join("\n");
 
     const entries = compileEntries(vds);
     for (const entry of entries) {
-      expect(vueErrors(entry.content)).toEqual([]);
+      expect(vueParseErrors(entry.content)).toEqual([]);
     }
   });
 

@@ -15,7 +15,7 @@ export interface SpriteManager {
   clear(): void;
   move(id: string, position: SpritePosition, duration?: number): Promise<void>;
   setVariant(id: string, variant: string): void;
-  animate(id: string, name: string): void;
+  animate(id: string, name: string): Promise<void>;
   focus(...ids: string[]): void;
   focusAll(): void;
 }
@@ -79,7 +79,9 @@ export const sprites: SpriteManager = {
   },
 
   // The terminal layout has no animation; accept the call so shared scripts run.
-  animate(_id, _name) {},
+  animate(_id, _name) {
+    return Promise.resolve();
+  },
 
   focus(...ids) {
     focusedIds.value = ids;

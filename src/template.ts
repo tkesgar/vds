@@ -8,7 +8,13 @@ export interface TemplateEntry {
   rootComponentName: string;
   speakerComponentName: string;
   speakerSlotName: string;
+  messageScopeName: string;
+  speakerScopeName: string;
   attributes: TemplateAttribute[];
+  /**
+   * Transformed display name. `undefined` omits the speaker slot, while an
+   * empty string renders an empty self-closing speaker component.
+   */
   speaker?: string;
   speakerAttributeName?: string;
   speakerIdentity?: string;
@@ -16,7 +22,7 @@ export interface TemplateEntry {
   body: string;
 }
 
-const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+export const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
 
 /**
  * Escapes an expression for use inside a double-quoted template attribute.
@@ -68,14 +74,16 @@ function quoteString(value: string): string {
 }
 
 /**
- * Renders one compiled entry. With a speaker, the slot block is indented and
- * the body follows verbatim on its own lines; without one, the template stays
- * on a single line so no whitespace is added around the body.
+ * Renders one compiled entry. Each non-empty slot gets an indented template
+ * block and the body stays verbatim on its own lines. An entry with neither a
+ * speaker slot nor a body stays on a single line.
  */
 export function renderEntry({
   rootComponentName,
   speakerComponentName,
   speakerSlotName,
+  messageScopeName,
+  speakerScopeName,
   attributes,
   speaker,
   speakerAttributeName = "speaker",
@@ -84,24 +92,36 @@ export function renderEntry({
   body,
 }: TemplateEntry): string {
   const open = renderOpenTag(rootComponentName, attributes);
+  const blocks: string[] = [];
 
-  if (!speaker) {
-    return `${open}${body}</${rootComponentName}>`;
+  if (speaker !== undefined) {
+    const speakerMarkup =
+      speaker === ""
+        ? renderSelfClosingSpeakerTag(
+            speakerComponentName,
+            speakerAttributeName,
+            speakerIdentity,
+            speakerAttributes,
+          )
+        : renderSpeakerTag(
+            speakerComponentName,
+            speakerAttributeName,
+            speakerIdentity,
+            speakerAttributes,
+            speakerScopeName,
+            speaker,
+          );
+    blocks.push(
+      [`  <template #${speakerSlotName}>`, `    ${speakerMarkup}`, `  </template>`].join("\n"),
+    );
   }
 
-  const speakerOpen = renderSpeakerOpenTag(
-    speakerComponentName,
-    speakerAttributeName,
-    speakerIdentity,
-    speakerAttributes,
-  );
-  const slot = [
-    `  <template #${speakerSlotName}>`,
-    `    ${speakerOpen}${speaker}</${speakerComponentName}>`,
-    `  </template>`,
-  ].join("\n");
-  const bodyPart = body === "" ? "" : `${body}\n`;
-  return `${open}\n${slot}\n${bodyPart}</${rootComponentName}>`;
+  if (body !== "") {
+    blocks.push([`  <template #default="${messageScopeName}">`, body, `  </template>`].join("\n"));
+  }
+
+  if (blocks.length === 0) return `${open}</${rootComponentName}>`;
+  return `${open}\n${blocks.join("\n")}\n</${rootComponentName}>`;
 }
 
 function renderOpenTag(componentName: string, attributes: TemplateAttribute[]): string {
@@ -111,20 +131,42 @@ function renderOpenTag(componentName: string, attributes: TemplateAttribute[]): 
     : `<${componentName}>`;
 }
 
-function renderSpeakerOpenTag(
+function renderSelfClosingSpeakerTag(
   componentName: string,
   attributeName: string,
   identity: string | undefined,
   attributes: TemplateAttribute[],
 ): string {
+  const renderedAttributes = collectSpeakerAttributes(attributeName, identity, attributes);
+  return renderedAttributes.length > 0
+    ? `<${componentName} ${renderedAttributes.join(" ")} />`
+    : `<${componentName} />`;
+}
+
+function renderSpeakerTag(
+  componentName: string,
+  attributeName: string,
+  identity: string | undefined,
+  attributes: TemplateAttribute[],
+  scopeName: string,
+  content: string,
+): string {
+  const renderedAttributes = collectSpeakerAttributes(attributeName, identity, attributes);
+  renderedAttributes.push(`v-slot="${escapeAttributeValue(scopeName)}"`);
+  return `<${componentName} ${renderedAttributes.join(" ")}>${content}</${componentName}>`;
+}
+
+function collectSpeakerAttributes(
+  attributeName: string,
+  identity: string | undefined,
+  attributes: TemplateAttribute[],
+): string[] {
   const renderedAttributes: string[] = [];
   if (identity) {
     renderedAttributes.push(`${attributeName}="${escapeAttributeValue(identity)}"`);
   }
   renderedAttributes.push(...attributes.map(renderAttribute));
-  return renderedAttributes.length > 0
-    ? `<${componentName} ${renderedAttributes.join(" ")}>`
-    : `<${componentName}>`;
+  return renderedAttributes;
 }
 
 function renderAttribute(attribute: TemplateAttribute): string {

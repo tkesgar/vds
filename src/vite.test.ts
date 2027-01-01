@@ -23,7 +23,9 @@ describe("vds Vite plugin", () => {
       "Hi",
       "/project/dialogue.vds",
     ) as { code: string };
-    expect(result.code).toContain("<dialogue-message>Hi</dialogue-message>");
+    expect(result.code).toBe(
+      `export default ${JSON.stringify(compile("Hi", { rootComponentName: "dialogue-message" }))};\n`,
+    );
   });
 
   it("forwards implicitFrontmatter: false", () => {

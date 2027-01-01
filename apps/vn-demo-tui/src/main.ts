@@ -17,7 +17,7 @@ app.component("vds-speaker", VdsSpeaker);
 app.component("vds-choices", VdsChoices);
 app.component("vds-choice", VdsChoice);
 
-// Helpers referenced as $scene, $sprites, $dialogue, and $state in templates.
+// Helpers referenced as $scene, $sprites, $dialogue, $state, and vdsAsyncHandler in templates.
 Object.assign(app.config.globalProperties, runtimeContext);
 
 app.mount();

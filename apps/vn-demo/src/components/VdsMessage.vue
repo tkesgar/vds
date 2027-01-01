@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useSlots } from "vue";
-import { registerDismisser } from "../runtime/dialogue";
+import { advance, lockDialogue, registerDismisser, unlockDialogue } from "../runtime/dialogue";
 
+const props = defineProps<{ manual?: boolean }>();
 const emit = defineEmits<{ enter: []; leave: [] }>();
 
 const slots = useSlots();
@@ -9,8 +10,14 @@ const hasContent = computed(() => Boolean(slots.default || slots.speaker));
 
 let unregister: (() => void) | undefined;
 
+function leave(): void {
+  unlockDialogue();
+  advance();
+}
+
 onMounted(() => {
   emit("enter");
+  if (props.manual) lockDialogue();
   unregister = registerDismisser(() => emit("leave"));
 });
 
@@ -25,7 +32,7 @@ onBeforeUnmount(() => {
       <slot name="speaker" />
     </div>
     <div class="vds-message__body">
-      <slot />
+      <slot :leave="leave" />
     </div>
   </article>
 </template>

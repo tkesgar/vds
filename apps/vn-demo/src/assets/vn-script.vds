@@ -197,6 +197,10 @@
     [Finna]
     Hold on tight, handsome!
 ===
+    .@enter:
+      - await $sprites.move('finna', 'center')
+      - await $sprites.move('morfo', 'left')
+
     Morfo and Finna race across the skies on the back of a stolen dragon.
 ===
     .@enter: $sprites.setVariant('morfo', 'surprised')
@@ -206,7 +210,7 @@
 ===
     .@enter: $sprites.setVariant('finna', 'smug')
 
-    [Finna]
+    [Finna ({{ $speaker.status }})]
     IT IS! LOOK AT THE SUNSET!
 ===
     .@enter:
@@ -220,6 +224,15 @@
 
     [Finna]
     AND THEY'RE ALL JEALOUS!
+===
+    .manual: true
+
+    <vds-choices>
+      <vds-choice @select="$message.leave()">
+        Continue
+      </vds-choice>
+    </vds-choices>
+
 ===
     label: ending-finna-final
     .@enter:
@@ -272,7 +285,7 @@
 ===
     .@enter: $sprites.setVariant('finna', 'happy')
 
-    [Finna]
+    [finna:]
     Oho? Our handsome little hero has finally grown a backbone!
 ===
     .@enter:

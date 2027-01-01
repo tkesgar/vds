@@ -1,6 +1,6 @@
 import { load } from "js-yaml";
 import { hashSource } from "./hash";
-import { renderEntry, serializeLiteral, type TemplateAttribute } from "./template";
+import { IDENTIFIER, renderEntry, serializeLiteral, type TemplateAttribute } from "./template";
 
 export interface VDSCompilerContext {
   /** Zero-based position of the compiled entry across messages and custom entries. */
@@ -27,6 +27,12 @@ export interface VDSCompilerOptions {
   speakerSlotName?: string;
   /** Attribute on the speaker component receiving the speaker alias or slug. Defaults to `speaker`. */
   speakerAttributeName?: string;
+  /** Slot prop name provided to the default (body) slot. Defaults to `$message`. */
+  messageScopeName?: string;
+  /** Slot prop name provided to the speaker slot. Defaults to `$speaker`. */
+  speakerScopeName?: string;
+  /** Global helper receiving `{ error }` from async event handlers. Defaults to `vdsAsyncHandler`. */
+  asyncHandlerName?: string;
   transformSpeaker?: (speaker: string, context: VDSCompilerContext) => string;
   transformBody?: (body: string, context: VDSCompilerContext) => string;
   /** Processes bodies of `<transform>/<name>` custom entries, keyed by transform prefix. */
@@ -62,7 +68,17 @@ const DEFAULT_ROOT_COMPONENT = "vds-message";
 const DEFAULT_SPEAKER_COMPONENT = "vds-speaker";
 const DEFAULT_SPEAKER_SLOT = "speaker";
 const DEFAULT_SPEAKER_ATTRIBUTE = "speaker";
+const DEFAULT_MESSAGE_SCOPE = "$message";
+const DEFAULT_SPEAKER_SCOPE = "$speaker";
+const DEFAULT_ASYNC_HANDLER = "vdsAsyncHandler";
 const DISCARD_TYPES = new Set(["ignore", "note", "comment"]);
+const AWAIT = /\bawait\b/;
+
+interface ResolvedNames {
+  messageScopeName: string;
+  speakerScopeName: string;
+  asyncHandlerName: string;
+}
 
 interface SpeakerDeclaration {
   /** Display name rendered inside the speaker component. */
@@ -85,6 +101,7 @@ type CompileResult =
   | { kind: "custom"; name: string; modeKey: string; entry: VDSCompilerCustomEntry };
 
 export function compile(vds: string, opts: VDSCompilerOptions = {}): VDSCompilerOutput {
+  const names = resolveNames(opts);
   const source = normalizeSource(vds);
   const hash = hashSource(source.trim());
   const output: VDSCompilerOutput = { entries: [], customEntries: {} };
@@ -93,7 +110,7 @@ export function compile(vds: string, opts: VDSCompilerOptions = {}): VDSCompiler
   let index = 0;
 
   for (const lines of splitEntries(source)) {
-    const result = compileEntry(lines, index, hash, opts);
+    const result = compileEntry(lines, index, hash, opts, names);
     if (result.kind === "discard") continue;
 
     const id = result.entry.id;
@@ -117,11 +134,30 @@ export function compile(vds: string, opts: VDSCompilerOptions = {}): VDSCompiler
   return output;
 }
 
+function resolveNames(opts: VDSCompilerOptions): ResolvedNames {
+  const names: ResolvedNames = {
+    messageScopeName: opts.messageScopeName ?? DEFAULT_MESSAGE_SCOPE,
+    speakerScopeName: opts.speakerScopeName ?? DEFAULT_SPEAKER_SCOPE,
+    asyncHandlerName: opts.asyncHandlerName ?? DEFAULT_ASYNC_HANDLER,
+  };
+  assertIdentifierOption("messageScopeName", names.messageScopeName);
+  assertIdentifierOption("speakerScopeName", names.speakerScopeName);
+  assertIdentifierOption("asyncHandlerName", names.asyncHandlerName);
+  return names;
+}
+
+function assertIdentifierOption(name: keyof ResolvedNames, value: string): void {
+  if (!IDENTIFIER.test(value)) {
+    throw new Error(`VDS: "${name}" must be a valid JavaScript identifier`);
+  }
+}
+
 function compileEntry(
   lines: string[],
   index: number,
   hash: string,
   opts: VDSCompilerOptions,
+  names: ResolvedNames,
 ): CompileResult {
   const source = lines.join("\n");
   const {
@@ -201,7 +237,7 @@ function compileEntry(
       if (!key.startsWith(".")) {
         fail(index, `"speaker" only accepts attribute keys, got "${key}"`);
       }
-      const parsed = parseAttribute(index, key, value);
+      const parsed = parseAttribute(index, key, value, names.asyncHandlerName);
       if (parsed.name === speakerAttributeName) {
         fail(index, `"${key}" conflicts with speakerAttributeName "${speakerAttributeName}"`);
       }
@@ -215,7 +251,7 @@ function compileEntry(
   for (const [key, value] of Object.entries(merged)) {
     if (key === "type" || key === "speaker") continue;
     if (key.startsWith(".")) {
-      const parsed = parseAttribute(index, key, value);
+      const parsed = parseAttribute(index, key, value, names.asyncHandlerName);
       if (parsed.attribute) attributes.push(parsed.attribute);
     } else {
       metadata[key] = value;
@@ -227,16 +263,18 @@ function compileEntry(
   const id = resolveId(metadata, context, hash, opts);
 
   const transformedSpeaker =
-    speaker === undefined
+    speakerDeclaration === undefined
       ? undefined
       : opts.transformSpeaker
-        ? opts.transformSpeaker(speaker, context)
+        ? opts.transformSpeaker(speaker!, context) || undefined
         : speaker;
   const transformedBody = opts.transformBody ? opts.transformBody(body, context) : body;
   const content = renderEntry({
     rootComponentName: opts.rootComponentName ?? DEFAULT_ROOT_COMPONENT,
     speakerComponentName: opts.speakerComponentName ?? DEFAULT_SPEAKER_COMPONENT,
     speakerSlotName: opts.speakerSlotName ?? DEFAULT_SPEAKER_SLOT,
+    messageScopeName: names.messageScopeName,
+    speakerScopeName: names.speakerScopeName,
     attributes,
     speaker: transformedSpeaker,
     speakerAttributeName,
@@ -280,7 +318,12 @@ interface ParsedAttribute {
   attribute?: TemplateAttribute;
 }
 
-function parseAttribute(index: number, key: string, value: unknown): ParsedAttribute {
+function parseAttribute(
+  index: number,
+  key: string,
+  value: unknown,
+  asyncHandlerName: string,
+): ParsedAttribute {
   if (key.startsWith(".:") || key.startsWith(".@")) {
     const name = key.slice(2);
     assertAttributeName(index, key, name);
@@ -288,7 +331,7 @@ function parseAttribute(index: number, key: string, value: unknown): ParsedAttri
       if (typeof value !== "string") fail(index, `"${key}" must be a string expression`);
       return { name, attribute: { kind: "bind", name, expression: value } };
     }
-    const expression = resolveEventHandler(index, key, value);
+    const expression = resolveEventHandler(index, key, value, asyncHandlerName);
     return {
       name,
       attribute: expression === undefined ? undefined : { kind: "event", name, expression },
@@ -328,19 +371,44 @@ function parseCustomData(body: string, index: number): Record<string, unknown> {
 
 /**
  * Returns the handler expression for an event key, or `undefined` when the
- * key omits the attribute (an empty handler array). Arrays are joined with
- * `; ` so each statement runs in order.
+ * key omits the attribute (an empty handler array). Arrays always become an
+ * IIFE statement block so statement forms such as `let`/`const` work; strings
+ * stay inline unless they await, in which case they become a caught async IIFE.
+ *
+ * IIFEs use `function` expressions rather than arrows: Vue's browser template
+ * compiler matches `(() => ...)()` as a function expression, so the handler
+ * would be invoked during render instead of when the event fires.
  */
-function resolveEventHandler(index: number, key: string, value: unknown): string | undefined {
-  if (typeof value === "string") return value;
+function resolveEventHandler(
+  index: number,
+  key: string,
+  value: unknown,
+  asyncHandlerName: string,
+): string | undefined {
+  if (typeof value === "string") {
+    return AWAIT.test(value) ? asyncHandler(value, asyncHandlerName) : value;
+  }
   if (Array.isArray(value)) {
     if (value.length === 0) return undefined;
     if (!value.every((item) => typeof item === "string")) {
       fail(index, `"${key}" must be a string expression or an array of string expressions`);
     }
-    return (value as string[]).join("; ");
+    const items = value as string[];
+    const block = `{\n${items.map((item) => `  ${terminateStatement(item)}`).join("\n")}\n}`;
+    return items.some((item) => AWAIT.test(item))
+      ? `(async function () ${block})().catch(error => ${asyncHandlerName}({ error }))`
+      : `(function () ${block})()`;
   }
   fail(index, `"${key}" must be a string expression or an array of string expressions`);
+}
+
+function asyncHandler(statement: string, asyncHandlerName: string): string {
+  return `(async function () { ${statement} })().catch(error => ${asyncHandlerName}({ error }))`;
+}
+
+function terminateStatement(statement: string): string {
+  const trimmed = statement.trimEnd();
+  return trimmed.endsWith(";") ? trimmed : `${trimmed};`;
 }
 
 function resolveId(
@@ -394,13 +462,12 @@ function parseSpeakerDeclaration(line: string): SpeakerDeclaration | undefined {
   const inner = trimmed.slice(1, -1);
   const colon = inner.indexOf(":");
   if (colon === -1) {
-    const name = inner.trim();
-    return name === "" ? undefined : { name };
+    return { name: inner.trim() };
   }
 
   const alias = inner.slice(0, colon).trim();
   const name = inner.slice(colon + 1).trim();
-  return name === "" ? undefined : { name, alias };
+  return { name, alias };
 }
 
 function resolveSpeakerIdentity(declaration: SpeakerDeclaration): string | undefined {
